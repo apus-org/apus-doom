@@ -1,0 +1,40 @@
+[package]
+name = "apus-doom"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-or-later"
+description = "Doom on the APUS board"
+repository = "https://github.com/apus-org/apus-doom"
+publish = false
+
+[dependencies]
+apus = { git = "https://github.com/apus-org/apus-rs" }
+cortex-m = "0.7.7"
+cortex-m-rt = "0.7.5"
+defmt = "1.0"
+defmt-rtt = "1.0"
+panic-probe = { version = "1.0", features = ["print-defmt"] }
+
+# eh-1.0 I2C impl pending upstream
+[patch."https://github.com/stm32-rs/stm32f0xx-hal.git"]
+stm32f0xx-hal = { git = "https://github.com/jakobjung10/stm32f0xx-hal.git", branch = "i2c-eh1" }
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.dev]
+opt-level = 1
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = "z"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+debug = 2
+panic = "abort"
