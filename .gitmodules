@@ -1,0 +1,3 @@
+[submodule "femto-doom"]
+	path = femto-doom
+	url = https://github.com/jj-libre/femto-doom.git
