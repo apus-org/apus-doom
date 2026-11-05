@@ -32,9 +32,12 @@ dependencies = [
  "cortex-m-rt",
  "defmt",
  "defmt-rtt",
+ "embedded-hal 1.0.0",
+ "embedded-hal-bus",
  "panic-probe",
  "portable-atomic",
  "static_cell",
+ "w25q32jv",
 ]
 
 [[package]]
@@ -115,6 +118,12 @@ dependencies = [
  "find-msvc-tools",
  "shlex",
 ]
+
+[[package]]
+name = "cfg-if"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "chrono"
@@ -611,4 +620,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "de437e2a6208b014ab52972a27e59b33fa2920d3e00fe05026167a1c509d19cc"
 dependencies = [
  "vcell",
+]
+
+[[package]]
+name = "w25q32jv"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3cf42b38c97c992a9534e53ea39289d7e7f6e5dcc9b0aed4d341fa495e3abf1"
+dependencies = [
+ "cfg-if",
+ "embedded-hal 1.0.0",
+ "embedded-storage",
 ]
