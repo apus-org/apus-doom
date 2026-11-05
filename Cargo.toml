@@ -6,15 +6,18 @@ license = "GPL-2.0-or-later"
 description = "Doom on the APUS board"
 repository = "https://github.com/apus-org/apus-doom"
 publish = false
+default-run = "apus-doom"
 
 [dependencies]
 apus = { git = "https://github.com/apus-org/apus-rs" }
 cortex-m = "0.7.7"
 cortex-m-rt = "0.7.5"
+crc = "3"
 defmt = "1.0"
 defmt-rtt = "1.0"
 embedded-hal = "1"
 embedded-hal-bus = "0.3"
+nb = "1"
 panic-probe = { version = "1.0", features = ["print-defmt"] }
 portable-atomic = { version = "1", features = ["critical-section"] }
 static_cell = "2"

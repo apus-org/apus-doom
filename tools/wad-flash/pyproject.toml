@@ -1,0 +1,30 @@
+[project]
+name = "wad-flash"
+version = "0.1.0"
+description = "Writes femto-doom's WADs into the APUS board's NOR flash through the nor-loader firmware"
+requires-python = ">=3.12"
+license = "GPL-2.0-or-later"
+authors = [{ name = "Jakob Jungreuthmayer" }]
+dependencies = ["pyserial>=3.5"]
+
+[project.scripts]
+wad-flash = "wad_flash.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.10"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["mypy>=1.18", "pytest>=8", "ruff>=0.14", "types-pyserial>=3.5"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
