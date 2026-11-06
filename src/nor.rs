@@ -53,10 +53,23 @@ pub struct Pins {
 /// The flash, or the JEDEC ID read in its place.
 pub fn new(spi: pac::SPI2, pins: Pins, rcc: &mut Rcc) -> Result<Nor, [u8; 3]> {
     let cs = cortex_m::interrupt::free(|c| pins.cs.into_push_pull_output_hs(c));
-    let bus = spi2::init(spi, Spi2Pins { sck: pins.sck, miso: pins.miso, mosi: pins.mosi }, FREQUENCY, rcc);
+    let bus = spi2::init(
+        spi,
+        Spi2Pins {
+            sck: pins.sck,
+            miso: pins.miso,
+            mosi: pins.mosi,
+        },
+        FREQUENCY,
+        rcc,
+    );
     // SAFETY: only the speed bits of PB13 and PB15, which this function owns; 24 MHz needs fast
     // SCK and MOSI edges, which the HAL does not set for alternate functions.
-    unsafe { (*pac::GPIOB::ptr()).ospeedr.modify(|r, w| w.bits(r.bits() | 0b11 << 26 | 0b11 << 30)) };
+    unsafe {
+        (*pac::GPIOB::ptr())
+            .ospeedr
+            .modify(|r, w| w.bits(r.bits() | 0b11 << 26 | 0b11 << 30))
+    };
     let Ok(mut device) = ExclusiveDevice::new_no_delay(Bus::new(bus), cs);
     let Ok(()) = device.write(&[RELEASE_POWER_DOWN]);
     cortex_m::asm::delay(RELEASE_CYCLES);

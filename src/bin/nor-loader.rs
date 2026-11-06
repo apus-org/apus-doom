@@ -80,7 +80,8 @@ fn sector_crc(nor: &mut Nor, index: usize) -> u32 {
     let mut digest = CRC.digest();
     let mut page = [0; PAGE];
     for offset in (0..SECTOR).step_by(PAGE) {
-        nor.read((index * SECTOR + offset) as u32, &mut page).unwrap();
+        nor.read((index * SECTOR + offset) as u32, &mut page)
+            .unwrap();
         digest.update(&page);
     }
     digest.finalize()
@@ -138,10 +139,20 @@ fn main() -> ! {
     let p = pac::Peripherals::take().unwrap();
     let mut res = Resources::new(p);
     let header = res.header;
-    let pins = nor::Pins { cs: header.d10, sck: header.d13, miso: header.d12, mosi: header.d11 };
+    let pins = nor::Pins {
+        cs: header.d10,
+        sck: header.d13,
+        miso: header.d12,
+        mosi: header.d11,
+    };
     let mut nor = nor::new(res.peripherals.free.spi2, pins, &mut res.rcc)
         .unwrap_or_else(|id| defmt::panic!("JEDEC ID {=[u8]:02x}", id));
-    let mut port = Port(usart3::init(res.peripherals.usart3, res.usart3, BAUD, &mut res.rcc));
+    let mut port = Port(usart3::init(
+        res.peripherals.usart3,
+        res.usart3,
+        BAUD,
+        &mut res.rcc,
+    ));
     defmt::info!("nor-loader ready");
 
     let mut buf = [0u8; SECTOR];
@@ -162,7 +173,11 @@ fn main() -> ! {
                 port.send(&[reply]);
             }
             b'E' => {
-                defmt::info!("{=usize} of {=usize} differing sectors written", written, differ);
+                defmt::info!(
+                    "{=usize} of {=usize} differing sectors written",
+                    written,
+                    differ
+                );
                 port.send(b".");
             }
             other => defmt::warn!("unknown command {=u8:#x}", other),

@@ -7,7 +7,9 @@ use core::ops::Range;
 use apus::bsp::display::{ApusDisplay, DISPLAY_WIDTH};
 use embedded_graphics_core::pixelcolor::{Rgb565, RgbColor};
 
-use crate::config::{SCREEN_HEIGHT, SCREEN_WIDTH, ST_HEIGHT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH};
+use crate::config::{
+    SCREEN_HEIGHT, SCREEN_WIDTH, ST_HEIGHT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH,
+};
 
 const _: () = assert!(SCREEN_WIDTH <= DISPLAY_WIDTH as usize);
 
@@ -44,7 +46,13 @@ impl Layer {
     }
 
     /// The part of the `width` × `height` rectangle at `x`, `y` that is on the layer.
-    fn clip(self, x: i32, y: i32, width: usize, height: usize) -> Option<(Range<usize>, Range<usize>)> {
+    fn clip(
+        self,
+        x: i32,
+        y: i32,
+        width: usize,
+        height: usize,
+    ) -> Option<(Range<usize>, Range<usize>)> {
         let (right, bottom) = self.size();
         let cut = |at: i32, len: usize, end: usize| {
             let start = at.max(0) as usize;
@@ -57,8 +65,18 @@ impl Layer {
     /// The panel window that shows `columns` × `rows` of the layer.
     fn window(self, columns: &Range<usize>, rows: &Range<usize>) -> (u16, u16, u16, u16) {
         match self {
-            Self::Screen => (columns.start as u16, rows.start as u16, columns.end as u16 - 1, rows.end as u16 - 1),
-            Self::View => (VIEW_X[columns.start], VIEW_Y[rows.start], VIEW_X[columns.end] - 1, VIEW_Y[rows.end] - 1),
+            Self::Screen => (
+                columns.start as u16,
+                rows.start as u16,
+                columns.end as u16 - 1,
+                rows.end as u16 - 1,
+            ),
+            Self::View => (
+                VIEW_X[columns.start],
+                VIEW_Y[rows.start],
+                VIEW_X[columns.end] - 1,
+                VIEW_Y[rows.end] - 1,
+            ),
         }
     }
 }
@@ -70,7 +88,10 @@ pub struct Screen {
 
 impl Screen {
     pub fn new(display: ApusDisplay) -> Self {
-        Self { display, colors: [Rgb565::BLACK; 256] }
+        Self {
+            display,
+            colors: [Rgb565::BLACK; 256],
+        }
     }
 
     /// Sets the palette from color `first` on, from RGB triples.
@@ -92,7 +113,9 @@ impl Screen {
         let (sx, sy, ex, ey) = layer.window(&columns, &rows);
         let colors = &self.colors;
         let color = move |column: usize, row: usize| {
-            colors[usize::from(pixels[(row as i32 - y) as usize * width + (column as i32 - x) as usize])]
+            colors[usize::from(
+                pixels[(row as i32 - y) as usize * width + (column as i32 - x) as usize],
+            )]
         };
         let Ok(()) = match layer {
             Layer::Screen => self.display.set_pixels(
@@ -107,9 +130,12 @@ impl Screen {
                 sy,
                 ex,
                 ey,
-                rows.flat_map(|row| iter::repeat_n(row, span(&VIEW_Y, row))).flat_map(|row| {
-                    columns.clone().flat_map(move |column| iter::repeat_n(color(column, row), span(&VIEW_X, column)))
-                }),
+                rows.flat_map(|row| iter::repeat_n(row, span(&VIEW_Y, row)))
+                    .flat_map(|row| {
+                        columns.clone().flat_map(move |column| {
+                            iter::repeat_n(color(column, row), span(&VIEW_X, column))
+                        })
+                    }),
             ),
         };
     }
@@ -121,6 +147,12 @@ impl Screen {
         };
         let (sx, sy, ex, ey) = layer.window(&columns, &rows);
         let area = usize::from(ex - sx + 1) * usize::from(ey - sy + 1);
-        let Ok(()) = self.display.set_pixels(sx, sy, ex, ey, iter::repeat_n(self.colors[usize::from(index)], area));
+        let Ok(()) = self.display.set_pixels(
+            sx,
+            sy,
+            ex,
+            ey,
+            iter::repeat_n(self.colors[usize::from(index)], area),
+        );
     }
 }

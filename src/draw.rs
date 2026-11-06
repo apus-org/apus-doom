@@ -4,7 +4,9 @@
 
 use core::ops::Range;
 
-use crate::config::{SCREEN_HEIGHT, SCREEN_WIDTH, SPRITE_SHIFT, TEXTURE_SHIFT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH};
+use crate::config::{
+    SCREEN_HEIGHT, SCREEN_WIDTH, SPRITE_SHIFT, TEXTURE_SHIFT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH,
+};
 use crate::engine::{self, Platform};
 use crate::screen::Layer;
 use crate::wads::Wads;
@@ -37,7 +39,14 @@ pub(crate) struct State {
 
 impl State {
     pub const fn new() -> Self {
-        Self { colormap: Colormap { at: 0, filled: 0, data: [0; 256] }, fuzz: 0 }
+        Self {
+            colormap: Colormap {
+                at: 0,
+                filled: 0,
+                data: [0; 256],
+            },
+            fuzz: 0,
+        }
     }
 }
 
@@ -70,7 +79,15 @@ impl Colormap {
 type Texels = [u8; 128];
 
 /// Fetches the texels from the first to the last sample of a column, indexed like the column.
-fn texels(wads: &mut Wads, tex: &mut Texels, source: usize, first: u16, step: u16, count: usize, shift: usize) -> Range<usize> {
+fn texels(
+    wads: &mut Wads,
+    tex: &mut Texels,
+    source: usize,
+    first: u16,
+    step: u16,
+    count: usize,
+    shift: usize,
+) -> Range<usize> {
     let bits = COLBITS + shift;
     let last = u32::from(first) + (count as u32 - 1) * u32::from(step);
     let (lo, hi) = match u16::try_from(last) {
@@ -88,7 +105,8 @@ fn texel(tex: &Texels, frac: u16, shift: usize) -> u8 {
 fn first_frac(d: &DrawColumnVars) -> u16 {
     // SAFETY: the engine sets CENTER_Y up before it draws.
     let center = unsafe { CENTER_Y };
-    ((d.texturemid >> COLEXTRABITS) + (i32::from(d.yl) - i32::from(center)) * i32::from(d.fracstep)) as u16
+    ((d.texturemid >> COLEXTRABITS) + (i32::from(d.yl) - i32::from(center)) * i32::from(d.fracstep))
+        as u16
 }
 
 fn rows(d: &DrawColumnVars) -> Option<usize> {
@@ -102,7 +120,15 @@ fn draw_column(p: &mut Platform, d: &DrawColumnVars, shift: usize) {
     };
     let mut frac = first_frac(d);
     let mut tex = [0; 128];
-    let range = texels(&mut p.wads, &mut tex, d.source.addr(), frac, d.fracstep, count, shift);
+    let range = texels(
+        &mut p.wads,
+        &mut tex,
+        d.source.addr(),
+        frac,
+        d.fracstep,
+        count,
+        shift,
+    );
     let map = &mut p.draw.colormap;
     map.select(d.colormap.addr());
     let mut column = [0; VIEW_WINDOW_HEIGHT];
@@ -120,7 +146,8 @@ fn draw_column(p: &mut Platform, d: &DrawColumnVars, shift: usize) {
             frac = frac.wrapping_add(d.fracstep);
         }
     }
-    p.screen.draw(Layer::View, d.x.into(), d.yl.into(), 1, &column[..count]);
+    p.screen
+        .draw(Layer::View, d.x.into(), d.yl.into(), 1, &column[..count]);
 }
 
 #[unsafe(no_mangle)]
@@ -142,14 +169,17 @@ extern "C" fn R_DrawColumnFlat(color: u8, dcvars: *const DrawColumnVars) {
     // SAFETY: the engine passes its own column.
     let d = unsafe { &*dcvars };
     if let Some(count) = rows(d) {
-        engine::with(|p| p.screen.fill(Layer::View, d.x.into(), d.yl.into(), 1, count, color));
+        engine::with(|p| {
+            p.screen
+                .fill(Layer::View, d.x.into(), d.yl.into(), 1, count, color)
+        });
     }
 }
 
 /// Rows of a fuzz column drawn shaded (1) and left alone (-1).
 const FUZZ: [i8; 50] = [
-    1, -1, 1, -1, 1, 1, -1, 1, 1, -1, 1, 1, 1, -1, 1, 1, 1, -1, -1, -1, -1, 1, -1, -1, 1, 1, 1, 1, -1, 1, -1, 1, 1, -1,
-    -1, 1, 1, -1, -1, -1, -1, 1, 1, 1, 1, -1, 1, 1, -1, 1,
+    1, -1, 1, -1, 1, 1, -1, 1, 1, -1, 1, 1, 1, -1, 1, 1, 1, -1, -1, -1, -1, 1, -1, -1, 1, 1, 1, 1,
+    -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, -1, -1, -1, 1, 1, 1, 1, -1, 1, 1, -1, 1,
 ];
 
 #[unsafe(no_mangle)]
@@ -164,9 +194,18 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
     // SAFETY: the engine sets fullcolormap up before it draws.
     let shade = unsafe { fullcolormap }.addr() + 6 * 256;
     engine::with(|p| {
-        let first = first_frac(d).wrapping_add(((yl - i32::from(d.yl)) * i32::from(d.fracstep)) as u16);
+        let first =
+            first_frac(d).wrapping_add(((yl - i32::from(d.yl)) * i32::from(d.fracstep)) as u16);
         let mut tex = [0; 128];
-        texels(&mut p.wads, &mut tex, d.source.addr(), first, d.fracstep, (yh - yl + 1) as usize, SPRITE_SHIFT);
+        texels(
+            &mut p.wads,
+            &mut tex,
+            d.source.addr(),
+            first,
+            d.fracstep,
+            (yh - yl + 1) as usize,
+            SPRITE_SHIFT,
+        );
         p.draw.colormap.select(shade);
         let mut frac = first;
         let mut run = [0; VIEW_WINDOW_HEIGHT];
@@ -176,24 +215,32 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
                 if len == 0 {
                     start = y;
                 }
-                run[len] = p.draw.colormap.get(&mut p.wads, texel(&tex, frac, SPRITE_SHIFT));
+                run[len] = p
+                    .draw
+                    .colormap
+                    .get(&mut p.wads, texel(&tex, frac, SPRITE_SHIFT));
                 len += 1;
             } else if len > 0 {
-                p.screen.draw(Layer::View, d.x.into(), start, 1, &run[..len]);
+                p.screen
+                    .draw(Layer::View, d.x.into(), start, 1, &run[..len]);
                 len = 0;
             }
             frac = frac.wrapping_add(d.fracstep);
             p.draw.fuzz = (p.draw.fuzz + 1) % FUZZ.len();
         }
         if len > 0 {
-            p.screen.draw(Layer::View, d.x.into(), start, 1, &run[..len]);
+            p.screen
+                .draw(Layer::View, d.x.into(), start, 1, &run[..len]);
         }
     });
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn V_ClearViewWindow() {
-    engine::with(|p| p.screen.fill(Layer::View, 0, 0, VIEW_WINDOW_WIDTH, VIEW_WINDOW_HEIGHT, 0));
+    engine::with(|p| {
+        p.screen
+            .fill(Layer::View, 0, 0, VIEW_WINDOW_WIDTH, VIEW_WINDOW_HEIGHT, 0)
+    });
 }
 
 #[unsafe(no_mangle)]
@@ -203,19 +250,21 @@ extern "C" fn V_DrawLine(x0: i16, y0: i16, x1: i16, y1: i16, color: u8) {
     let (dx, dy) = ((x1 - x).abs(), -(y1 - y).abs());
     let (sx, sy) = ((x1 - x).signum(), (y1 - y).signum());
     let mut err = dx + dy;
-    engine::with(|p| loop {
-        p.screen.fill(Layer::View, x, y, 1, 1, color);
-        if x == x1 && y == y1 {
-            break;
-        }
-        let e2 = 2 * err;
-        if e2 >= dy {
-            err += dy;
-            x += sx;
-        }
-        if e2 <= dx {
-            err += dx;
-            y += sy;
+    engine::with(|p| {
+        loop {
+            p.screen.fill(Layer::View, x, y, 1, 1, color);
+            if x == x1 && y == y1 {
+                break;
+            }
+            let e2 = 2 * err;
+            if e2 >= dy {
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                err += dx;
+                y += sy;
+            }
         }
     });
 }
@@ -233,7 +282,13 @@ impl Patch {
         let mut raw = [0; 8];
         wads.fetch(at, &mut raw);
         let field = |i: usize| i16::from_le_bytes([raw[i], raw[i + 1]]);
-        Self { at, width: field(0), height: field(2), left: field(4), top: field(6) }
+        Self {
+            at,
+            width: field(0),
+            height: field(2),
+            left: field(4),
+            top: field(6),
+        }
     }
 
     /// The first post of column `column`.
@@ -262,7 +317,8 @@ extern "C" fn V_DrawPatchNotScaled(x: i16, y: i16, patch: *const u8) {
             let mut at = patch.column(&mut p.wads, column);
             while let Some((top, len)) = post(&mut p.wads, at) {
                 p.wads.fetch(at + 3, &mut pixels[..len]);
-                p.screen.draw(Layer::Screen, x + column as i32, y + top, 1, &pixels[..len]);
+                p.screen
+                    .draw(Layer::Screen, x + column as i32, y + top, 1, &pixels[..len]);
                 at += len + 4;
             }
         }
@@ -333,7 +389,8 @@ extern "C" fn V_DrawBackground(tile: *const u8) {
             for chunk in row.chunks_mut(64) {
                 chunk.copy_from_slice(&source[..chunk.len()]);
             }
-            p.screen.draw(Layer::Screen, 0, y as i32, SCREEN_WIDTH, &row);
+            p.screen
+                .draw(Layer::Screen, 0, y as i32, SCREEN_WIDTH, &row);
         }
     });
 }
@@ -348,7 +405,13 @@ extern "C" fn V_DrawRaw(offset: u32, pixels: *const u8, length: u32) {
             let x = at % SCREEN_WIDTH;
             let n = (SCREEN_WIDTH - x).min(end - at);
             p.wads.fetch(source, &mut row[..n]);
-            p.screen.draw(Layer::Screen, x as i32, (at / SCREEN_WIDTH) as i32, n, &row[..n]);
+            p.screen.draw(
+                Layer::Screen,
+                x as i32,
+                (at / SCREEN_WIDTH) as i32,
+                n,
+                &row[..n],
+            );
             source += n;
             at += n;
         }
@@ -361,8 +424,15 @@ extern "C" fn V_DrawRawRect(pixels: *const u8, x: i16, y: i16, w: i16, h: i16) {
         let mut row = [0; SCREEN_WIDTH];
         let w = (w.max(0) as usize).min(SCREEN_WIDTH);
         for dy in 0..h.max(0) as usize {
-            p.wads.fetch(pixels.addr() + dy * SCREEN_WIDTH, &mut row[..w]);
-            p.screen.draw(Layer::Screen, x.into(), i32::from(y) + dy as i32, w, &row[..w]);
+            p.wads
+                .fetch(pixels.addr() + dy * SCREEN_WIDTH, &mut row[..w]);
+            p.screen.draw(
+                Layer::Screen,
+                x.into(),
+                i32::from(y) + dy as i32,
+                w,
+                &row[..w],
+            );
         }
     });
 }

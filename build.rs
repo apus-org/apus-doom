@@ -59,7 +59,10 @@ fn main() {
         .output()
         .expect("C compiler");
     let libgcc = PathBuf::from(String::from_utf8(libgcc.stdout).unwrap().trim());
-    println!("cargo:rustc-link-search=native={}", libgcc.parent().unwrap().display());
+    println!(
+        "cargo:rustc-link-search=native={}",
+        libgcc.parent().unwrap().display()
+    );
     println!("cargo:rustc-link-lib=static=gcc");
 
     println!("cargo:rerun-if-changed=femto-doom/src");

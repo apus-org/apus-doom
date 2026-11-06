@@ -11,7 +11,11 @@ use apus::hal::pac;
 use apus::peripherals::spi::spi2::Spi2;
 use embedded_hal::spi::{ErrorType, SpiBus};
 
-type Pins = (PB13<Alternate<AF0>>, PB14<Alternate<AF0>>, PB15<Alternate<AF0>>);
+type Pins = (
+    PB13<Alternate<AF0>>,
+    PB14<Alternate<AF0>>,
+    PB15<Alternate<AF0>>,
+);
 
 pub struct Bus {
     spi: pac::SPI2,
@@ -25,7 +29,11 @@ impl Bus {
     pub fn new(spi: Spi2) -> Self {
         let (spi, pins) = spi.release();
         spi.cr2.modify(|_, w| w.frxth().clear_bit());
-        Self { spi, _pins: pins, stale: 0 }
+        Self {
+            spi,
+            _pins: pins,
+            stale: 0,
+        }
     }
 
     #[inline]

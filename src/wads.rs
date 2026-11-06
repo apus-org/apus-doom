@@ -48,7 +48,9 @@ impl Wads {
     pub fn open(mut nor: Nor) -> Result<Self, Error> {
         let mut header = [0; HEADER];
         read(&mut nor, 0, &mut header);
-        let word = |i: usize| u32::from_le_bytes([header[i], header[i + 1], header[i + 2], header[i + 3]]) as usize;
+        let word = |i: usize| {
+            u32::from_le_bytes([header[i], header[i + 1], header[i + 2], header[i + 3]]) as usize
+        };
         if &header[..4] != MAGIC || word(4) != VERSION as usize {
             return Err(Error::Missing);
         }
@@ -65,7 +67,11 @@ impl Wads {
             graphics: BASE + word(8),
             maps: BASE + word(20),
             end,
-            sets: [Set { tags: [0; WAYS], ages: [0, 1, 2, 3], data: [[0; LINE]; WAYS] }; SETS],
+            sets: [Set {
+                tags: [0; WAYS],
+                ages: [0, 1, 2, 3],
+                data: [[0; LINE]; WAYS],
+            }; SETS],
         })
     }
 
@@ -106,7 +112,11 @@ impl Wads {
         let way = match set.tags.iter().position(|&t| t == tag) {
             Some(way) => way,
             None => {
-                let way = set.ages.iter().position(|&age| age as usize == WAYS - 1).unwrap_or(0);
+                let way = set
+                    .ages
+                    .iter()
+                    .position(|&age| age as usize == WAYS - 1)
+                    .unwrap_or(0);
                 let first = number * LINE;
                 let len = (self.end - first).min(LINE);
                 read(&mut self.nor, first, &mut set.data[way][..len]);
@@ -127,7 +137,11 @@ impl Wads {
 
 fn read(nor: &mut Nor, offset: usize, buf: &mut [u8]) {
     if nor.read(offset as u32, buf).is_err() {
-        defmt::panic!("NOR read of {=usize} bytes at {=usize:#x}", buf.len(), offset);
+        defmt::panic!(
+            "NOR read of {=usize} bytes at {=usize:#x}",
+            buf.len(),
+            offset
+        );
     }
 }
 

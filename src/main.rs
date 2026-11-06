@@ -23,7 +23,12 @@ fn main() -> ! {
     let sysclk = res.rcc.clocks.sysclk().0;
 
     let header = res.header;
-    let pins = nor::Pins { cs: header.d10, sck: header.d13, miso: header.d12, mosi: header.d11 };
+    let pins = nor::Pins {
+        cs: header.d10,
+        sck: header.d13,
+        miso: header.d12,
+        mosi: header.d11,
+    };
     let nor = nor::new(res.peripherals.free.spi2, pins, &mut res.rcc)
         .unwrap_or_else(|id| defmt::panic!("JEDEC ID {=[u8]:02x}", id));
     let wads = Wads::open(nor).unwrap_or_else(|error| defmt::panic!("WAD image: {}", error));

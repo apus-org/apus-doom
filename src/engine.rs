@@ -46,7 +46,11 @@ static PLATFORM: Shared = Shared(RefCell::new(None));
 static PLATFORM_CELL: StaticCell<Platform> = StaticCell::new();
 
 pub(crate) fn with<R>(f: impl FnOnce(&mut Platform) -> R) -> R {
-    f(PLATFORM.0.borrow_mut().as_deref_mut().expect("platform function outside the engine"))
+    f(PLATFORM
+        .0
+        .borrow_mut()
+        .as_deref_mut()
+        .expect("platform function outside the engine"))
 }
 
 unsafe extern "C" {
@@ -68,7 +72,12 @@ impl Engine {
     /// On a second call.
     pub fn init(wads: Wads, screen: Screen, mut syst: SYST, sysclk: u32) -> Self {
         let (graphics, maps) = wads.addresses();
-        let platform = PLATFORM_CELL.init(Platform { wads, screen, draw: draw::State::new(), palette: None });
+        let platform = PLATFORM_CELL.init(Platform {
+            wads,
+            screen,
+            draw: draw::State::new(),
+            palette: None,
+        });
         *PLATFORM.0.borrow_mut() = Some(platform);
         syst.set_clock_source(SystClkSource::Core);
         syst.set_reload(sysclk / TIC_RATE - 1);
@@ -77,7 +86,10 @@ impl Engine {
         syst.enable_counter();
         // SAFETY: the addresses are inside the image, which `W_Fetch` reads.
         unsafe {
-            W_SetWads(ptr::without_provenance(graphics), ptr::without_provenance(maps));
+            W_SetWads(
+                ptr::without_provenance(graphics),
+                ptr::without_provenance(maps),
+            );
             D_DoomInit(0, ptr::null());
         }
         Self { _private: () }
