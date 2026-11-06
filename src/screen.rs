@@ -162,12 +162,21 @@ impl Screen {
         let Some((columns, rows)) = Layer::View.clip(x, y, width, height) else {
             return;
         };
-        let [sx, sy, ex, ey] = Layer::View.window(&columns, &rows);
+        self.fill(
+            Layer::View.window(&columns, &rows),
+            self.colors[usize::from(index)],
+        );
+    }
+
+    /// Fills the panel window `[sx, sy, ex, ey]` with RGB565 `color`.
+    pub fn fill_panel(&mut self, window: [u16; 4], color: u16) {
+        self.fill(window, color.to_be_bytes());
+    }
+
+    fn fill(&mut self, [sx, sy, ex, ey]: [u16; 4], color: [u8; 2]) {
         self.start([sx, sy, ex, ey]);
         let area = u32::from(ex - sx + 1) * u32::from(ey - sy + 1);
-        let Ok(()) = self
-            .bus
-            .send_repeated_pixel(self.colors[usize::from(index)], area);
+        let Ok(()) = self.bus.send_repeated_pixel(color, area);
     }
 
     /// Starts a write to the window `[sx, sy, ex, ey]`; pixels follow row by row.

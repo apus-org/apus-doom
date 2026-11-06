@@ -1,5 +1,6 @@
 #![no_std]
 
+pub mod controls;
 pub mod draw;
 pub mod engine;
 pub mod nor;

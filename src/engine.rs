@@ -13,6 +13,7 @@ use cortex_m::peripheral::syst::SystClkSource;
 use cortex_m_rt::exception;
 use static_cell::{ConstStaticCell, StaticCell};
 
+use crate::controls::Controls;
 use crate::draw;
 use crate::screen::Screen;
 use crate::wads::Wads;
@@ -31,6 +32,7 @@ static TICS: AtomicU32 = AtomicU32::new(0);
 pub(crate) struct Platform {
     pub wads: Wads,
     pub screen: Screen,
+    controls: Controls,
     pub draw: draw::State,
     /// The palette the engine set last, until it is taken over.
     palette: Option<usize>,
@@ -57,6 +59,19 @@ unsafe extern "C" {
     fn W_SetWads(iwad: *const u8, maps: *const u8);
     fn D_DoomInit(argc: c_int, argv: *const *const c_char);
     fn D_DoomStep();
+    fn D_PostEvent(event: *const Event);
+}
+
+#[repr(i32)]
+enum EventKind {
+    KeyDown,
+    KeyUp,
+}
+
+#[repr(C)]
+struct Event {
+    kind: EventKind,
+    key: i16,
 }
 
 /// The game; there is only one, as the engine's state is global.
@@ -65,16 +80,24 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Sets the game up on the WADs, drawing on `screen`, with tics from `syst` at `sysclk` Hz.
+    /// Sets the game up on the WADs, drawing on `screen`, played with `controls`, with tics
+    /// from `syst` at `sysclk` Hz.
     ///
     /// # Panics
     ///
     /// On a second call.
-    pub fn init(wads: Wads, screen: Screen, mut syst: SYST, sysclk: u32) -> Self {
+    pub fn init(
+        wads: Wads,
+        screen: Screen,
+        controls: Controls,
+        mut syst: SYST,
+        sysclk: u32,
+    ) -> Self {
         let (graphics, maps) = wads.addresses();
         let platform = PLATFORM_CELL.init(Platform {
             wads,
             screen,
+            controls,
             draw: draw::State::new(),
             palette: None,
         });
@@ -166,7 +189,21 @@ extern "C" fn I_GetTime() -> i32 {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn I_StartTic() {}
+extern "C" fn I_StartTic() {
+    for (key, pressed) in with(|p| p.controls.poll()) {
+        let kind = if pressed {
+            EventKind::KeyDown
+        } else {
+            EventKind::KeyUp
+        };
+        let event = Event {
+            kind,
+            key: key.into(),
+        };
+        // SAFETY: the engine copies what it needs from the event.
+        unsafe { D_PostEvent(&event) };
+    }
+}
 
 #[unsafe(no_mangle)]
 extern "C" fn DMX_Play(_id: c_int) {}
