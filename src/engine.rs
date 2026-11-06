@@ -2,35 +2,51 @@
 
 #![allow(unsafe_code, non_snake_case)]
 
-use core::ffi::{CStr, c_char, c_int, c_void};
+use core::cell::RefCell;
+use core::ffi::{CStr, c_char, c_int};
 use core::ptr;
+use core::slice;
+use core::sync::atomic::{AtomicU32, Ordering};
 
-use static_cell::ConstStaticCell;
+use cortex_m::peripheral::SYST;
+use cortex_m::peripheral::syst::SystClkSource;
+use cortex_m_rt::exception;
+use static_cell::{ConstStaticCell, StaticCell};
 
-const ZONE_SIZE: usize = 6808;
+use crate::draw;
+use crate::screen::Screen;
+use crate::wads::Wads;
+
+const ZONE_SIZE: usize = 6144;
+const TIC_RATE: u32 = 35;
 
 #[repr(C, align(8))]
 struct Zone([u8; ZONE_SIZE]);
 
 static ZONE: ConstStaticCell<Zone> = ConstStaticCell::new(Zone([0; ZONE_SIZE]));
 
-#[repr(C)]
-pub struct DrawColumnVars {
-    pub x: i16,
-    pub yl: i16,
-    pub yh: i16,
-    pub fracstep: u16,
-    pub texturemid: i32,
-    pub source: *const u8,
-    pub colormap: *const u8,
+static TICS: AtomicU32 = AtomicU32::new(0);
+
+/// What the platform functions work on.
+pub(crate) struct Platform {
+    pub wads: Wads,
+    pub screen: Screen,
+    pub draw: draw::State,
+    /// The palette the engine set last, until it is taken over.
+    palette: Option<usize>,
 }
 
-#[repr(C)]
-pub struct Patch {
-    pub width: i16,
-    pub height: i16,
-    pub leftoffset: i16,
-    pub topoffset: i16,
+struct Shared(RefCell<Option<&'static mut Platform>>);
+
+// SAFETY: only the platform functions reach it, which the engine calls in thread mode; no
+// interrupt handler does.
+unsafe impl Sync for Shared {}
+
+static PLATFORM: Shared = Shared(RefCell::new(None));
+static PLATFORM_CELL: StaticCell<Platform> = StaticCell::new();
+
+pub(crate) fn with<R>(f: impl FnOnce(&mut Platform) -> R) -> R {
+    f(PLATFORM.0.borrow_mut().as_deref_mut().expect("platform function outside the engine"))
 }
 
 unsafe extern "C" {
@@ -45,18 +61,23 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Sets the game up on the graphics WAD and the map WAD.
+    /// Sets the game up on the WADs, drawing on `screen`, with tics from `syst` at `sysclk` Hz.
     ///
     /// # Panics
     ///
-    /// If a WAD is not 4-byte aligned, or on a second call.
-    pub fn init(graphics: &'static [u8], maps: &'static [u8]) -> Self {
-        assert!((graphics.as_ptr() as usize).is_multiple_of(4));
-        assert!((maps.as_ptr() as usize).is_multiple_of(4));
-        // SAFETY: both WADs live forever; a second call panics in `I_ZoneBase`, before the
-        // engine reads them.
+    /// On a second call.
+    pub fn init(wads: Wads, screen: Screen, mut syst: SYST, sysclk: u32) -> Self {
+        let (graphics, maps) = wads.addresses();
+        let platform = PLATFORM_CELL.init(Platform { wads, screen, draw: draw::State::new(), palette: None });
+        *PLATFORM.0.borrow_mut() = Some(platform);
+        syst.set_clock_source(SystClkSource::Core);
+        syst.set_reload(sysclk / TIC_RATE - 1);
+        syst.clear_current();
+        syst.enable_interrupt();
+        syst.enable_counter();
+        // SAFETY: the addresses are inside the image, which `W_Fetch` reads.
         unsafe {
-            W_SetWads(graphics.as_ptr(), maps.as_ptr());
+            W_SetWads(ptr::without_provenance(graphics), ptr::without_provenance(maps));
             D_DoomInit(0, ptr::null());
         }
         Self { _private: () }
@@ -64,9 +85,28 @@ impl Engine {
 
     /// Runs the tics that are due and draws one frame.
     pub fn step(&mut self) {
+        with(Platform::take_palette);
         // SAFETY: `init` has set the engine up.
         unsafe { D_DoomStep() }
     }
+}
+
+impl Platform {
+    fn take_palette(&mut self) {
+        let Some(palette) = self.palette.take() else {
+            return;
+        };
+        let mut rgb = [0; 48];
+        for first in (0..256).step_by(rgb.len() / 3) {
+            self.wads.fetch(palette + 3 * first, &mut rgb);
+            self.screen.set_colors(first, &rgb);
+        }
+    }
+}
+
+#[exception]
+fn SysTick() {
+    TICS.store(TICS.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
 }
 
 fn as_str(message: &CStr) -> &str {
@@ -98,9 +138,9 @@ extern "C" fn I_ZoneBase(size: *mut u32) -> *mut u8 {
 
 #[unsafe(no_mangle)]
 extern "C" fn W_Fetch(src: *const u8, dst: *mut u8, len: u16) {
-    // SAFETY: the engine reads only inside the WADs, which live forever, into a buffer of its
-    // own of at least `len` bytes.
-    unsafe { ptr::copy_nonoverlapping(src, dst, len.into()) };
+    // SAFETY: the engine passes a buffer of its own of at least `len` bytes.
+    let dst = unsafe { slice::from_raw_parts_mut(dst, len.into()) };
+    with(|p| p.wads.fetch(src.addr(), dst));
 }
 
 #[unsafe(no_mangle)]
@@ -110,7 +150,7 @@ extern "C" fn I_Quit() -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn I_GetTime() -> i32 {
-    0
+    TICS.load(Ordering::Relaxed) as i32
 }
 
 #[unsafe(no_mangle)]
@@ -120,43 +160,12 @@ extern "C" fn I_StartTic() {}
 extern "C" fn DMX_Play(_id: c_int) {}
 
 #[unsafe(no_mangle)]
-extern "C" fn I_SetPalette(_palette: *const u8) {}
+extern "C" fn I_SetPalette(palette: *const u8) {
+    with(|p| p.palette = Some(palette.addr()));
+}
 
 #[unsafe(no_mangle)]
 extern "C" fn I_FinishUpdate() {}
-
-#[unsafe(no_mangle)]
-extern "C" fn R_DrawColumnWall(_dcvars: *const DrawColumnVars) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn R_DrawColumnSprite(_dcvars: *const DrawColumnVars) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn R_DrawFuzzColumn(_dcvars: *const DrawColumnVars) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn R_DrawColumnFlat(_color: u8, _dcvars: *const DrawColumnVars) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn V_ClearViewWindow() {}
-
-#[unsafe(no_mangle)]
-extern "C" fn V_DrawPatchScaled(_x: i16, _y: i16, _patch: *const Patch) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn V_DrawPatchNotScaled(_x: i16, _y: i16, _patch: *const Patch) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn V_DrawBackground(_tile: *const u8) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn V_DrawRaw(_offset: u32, _pixels: *const u8, _length: u32) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn V_DrawRawRect(_pixels: *const u8, _x: i16, _y: i16, _w: i16, _h: i16) {}
-
-#[unsafe(no_mangle)]
-extern "C" fn V_DrawLine(_x0: i16, _y0: i16, _x1: i16, _y1: i16, _color: u8) {}
 
 #[unsafe(no_mangle)]
 extern "C" fn wipe_StartScreen() {}
@@ -165,5 +174,3 @@ extern "C" fn wipe_StartScreen() {}
 extern "C" fn D_Wipe() {
     I_FinishUpdate();
 }
-
-const _: () = assert!(size_of::<*const c_void>() == 4);

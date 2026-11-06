@@ -1,8 +1,12 @@
+use std::env;
+use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const ENGINE: &[(&str, Option<&str>)] = &[
     ("W_FETCH", None),
+    ("SCREEN_WIDTH", Some("240")),
+    ("SCREEN_HEIGHT", Some("160")),
     ("VIEW_WINDOW_WIDTH", Some("80")),
     ("VIEW_WINDOW_HEIGHT", Some("58")),
     ("MAP_WIDTH", Some("80")),
@@ -38,6 +42,15 @@ fn main() {
         build.define(name, *value);
     }
     build.files(&sources).compile("femtodoom");
+
+    let mut config = String::new();
+    for (name, value) in ENGINE {
+        if let Some(value) = value {
+            writeln!(config, "pub const {name}: usize = {value};").unwrap();
+        }
+    }
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    fs::write(out.join("config.rs"), config).unwrap();
 
     let libgcc = build
         .get_compiler()

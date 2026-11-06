@@ -8,3 +8,4 @@ runner = "probe-rs run --chip STM32F072VBTx"
 
 [env]
 DEFMT_LOG = "info"
+DEFMT_RTT_BUFFER_SIZE = "256"
