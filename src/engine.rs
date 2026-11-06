@@ -217,7 +217,7 @@ extern "C" fn I_SetPalette(palette: *const u8) {
 extern "C" fn I_FinishUpdate() {}
 
 #[unsafe(no_mangle)]
-extern "C" fn wipe_StartScreen() {}
+extern "C" fn I_StartWipe() {}
 
 #[unsafe(no_mangle)]
-extern "C" fn D_Wipe() {}
+extern "C" fn I_FinishWipe() {}
