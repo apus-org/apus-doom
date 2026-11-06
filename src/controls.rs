@@ -28,11 +28,25 @@ const DOWN: u16 = 1 << 5;
 const LEFT: u16 = 1 << 6;
 const RIGHT: u16 = 1 << 7;
 const START: u16 = 1 << 8;
-const UP_LEFT: u16 = UP | LEFT;
-const UP_RIGHT: u16 = UP | RIGHT;
 
-/// The pad's cells, top row first.
-const CELLS: [[u16; 3]; 3] = [[UP_LEFT, UP, UP_RIGHT], [LEFT, 0, RIGHT], [L, DOWN, R]];
+/// The pad's cells, top row first: the keys each sends and the arrows it shows.
+const PAD: [[(u16, &[Arrow]); 3]; 3] = [
+    [
+        (UP | LEFT, &[Arrow::big((-1, -1))]),
+        (UP, &[Arrow::big((0, -1))]),
+        (UP | RIGHT, &[Arrow::big((1, -1))]),
+    ],
+    [
+        (LEFT, &[Arrow::big((-1, 0))]),
+        (0, &[]),
+        (RIGHT, &[Arrow::big((1, 0))]),
+    ],
+    [
+        (L, &[Arrow::small((-1, 0), -7), Arrow::small((-1, 0), 7)]),
+        (DOWN, &[Arrow::big((0, 1))]),
+        (R, &[Arrow::small((1, 0), -7), Arrow::small((1, 0), 7)]),
+    ],
+];
 
 const PAD_TOP: i32 = SCREEN_HEIGHT as i32;
 const PAD_HEIGHT: i32 = DISPLAY_HEIGHT as i32 - PAD_TOP;
@@ -105,7 +119,7 @@ impl Controls {
         if y < 0 {
             return 0;
         }
-        CELLS[(y * 3 / PAD_HEIGHT) as usize][(x * 3 / PAD_WIDTH) as usize]
+        PAD[(y * 3 / PAD_HEIGHT) as usize][(x * 3 / PAD_WIDTH) as usize].0
     }
 
     /// Raw X and Y, if the panel is pressed as firmly as apus-rs's default threshold asks.
@@ -129,59 +143,112 @@ fn along(raw: u16, (from, to): (i32, i32), len: i32) -> i32 {
     ((i32::from(raw) - from) * len / (to - from)).clamp(0, len - 1)
 }
 
-/// Draws the pad's cells, each with arrows for what it does.
+/// Draws the pad's cells that send keys, each with its arrows.
 pub fn draw_pad(screen: &mut Screen) {
-    for (row, cells) in (0..).zip(CELLS) {
-        for (column, keys) in (0..).zip(cells) {
-            let arrows: &[((i32, i32), i32)] = match keys {
-                UP => &[((0, -1), 0)],
-                DOWN => &[((0, 1), 0)],
-                LEFT => &[((-1, 0), 0)],
-                RIGHT => &[((1, 0), 0)],
-                UP_LEFT => &[((-1, -1), 0)],
-                UP_RIGHT => &[((1, -1), 0)],
-                L => &[((-1, 0), -7), ((-1, 0), 7)],
-                R => &[((1, 0), -7), ((1, 0), 7)],
-                _ => continue,
-            };
-            let (left, right) = (column * PAD_WIDTH / 3, (column + 1) * PAD_WIDTH / 3 - 1);
-            let (top, bottom) = (
-                PAD_TOP + row * PAD_HEIGHT / 3,
-                PAD_TOP + (row + 1) * PAD_HEIGHT / 3 - 1,
-            );
-            screen.fill_panel(window(left, top, right, bottom), EDGE);
-            screen.fill_panel(window(left + 1, top + 1, right - 1, bottom - 1), CELL);
-            let (cx, cy) = ((left + right) / 2, (top + bottom) / 2);
-            let size = if arrows.len() > 1 { 8 } else { 12 };
-            for y in top + 1..bottom {
-                let mut start = None;
-                for x in left + 1..=right {
-                    let on = x < right
-                        && arrows.iter().any(|&(direction, shift)| {
-                            in_arrow(x - cx - shift, y - cy, direction, size)
-                        });
-                    match (on, start) {
-                        (true, None) => start = Some(x),
-                        (false, Some(first)) => {
-                            screen.fill_panel(window(first, y, x - 1, y), ARROW);
-                            start = None;
-                        }
-                        _ => {}
-                    }
-                }
+    for (i, &(keys, arrows)) in (0..).zip(PAD.as_flattened()) {
+        if keys != 0 {
+            draw_cell(screen, Rect::cell(i), arrows);
+        }
+    }
+}
+
+fn draw_cell(screen: &mut Screen, cell: Rect, arrows: &[Arrow]) {
+    screen.fill_panel(cell.window(), EDGE);
+    let inside = cell.inset();
+    screen.fill_panel(inside.window(), CELL);
+    let (cx, cy) = cell.centre();
+    for arrow in arrows {
+        for y in inside.top..=inside.bottom {
+            let mut covered =
+                (inside.left..=inside.right).filter(|&x| arrow.covers(x - cx, y - cy));
+            if let Some(left) = covered.next() {
+                let right = covered.next_back().unwrap_or(left);
+                screen.fill_panel(Rect::row(left, right, y).window(), ARROW);
             }
         }
     }
 }
 
-fn window(left: i32, top: i32, right: i32, bottom: i32) -> [u16; 4] {
-    [left, top, right, bottom].map(|at| at as u16)
+/// A triangle pointing along `direction`, `size` from its centre to its tip, the centre
+/// `shift` right of the cell's.
+struct Arrow {
+    direction: (i32, i32),
+    size: i32,
+    shift: i32,
 }
 
-/// Whether `dx`, `dy` from an arrow's centre is on it, a triangle `size` from its centre to
-/// its tip along `direction`.
-fn in_arrow(dx: i32, dy: i32, (ux, uy): (i32, i32), size: i32) -> bool {
-    let along = dx * ux + dy * uy;
-    let across = dx * uy - dy * ux;
-    (-size..=size).contains(&along) && across.abs() <= size - along
+impl Arrow {
+    const fn big(direction: (i32, i32)) -> Self {
+        Self {
+            direction,
+            size: 12,
+            shift: 0,
+        }
+    }
+
+    const fn small(direction: (i32, i32), shift: i32) -> Self {
+        Self {
+            direction,
+            size: 8,
+            shift,
+        }
+    }
+
+    /// Whether the pixel `dx`, `dy` from the cell's centre is on the arrow.
+    fn covers(&self, dx: i32, dy: i32) -> bool {
+        let (ux, uy) = self.direction;
+        let dx = dx - self.shift;
+        let along = dx * ux + dy * uy;
+        let across = dx * uy - dy * ux;
+        (-self.size..=self.size).contains(&along) && across.abs() <= self.size - along
+    }
+}
+
+/// A rectangle of panel pixels, edges included.
+#[derive(Clone, Copy)]
+struct Rect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+impl Rect {
+    /// Pad cell `i`, counted row by row.
+    fn cell(i: i32) -> Self {
+        let (row, column) = (i / 3, i % 3);
+        Self {
+            left: column * PAD_WIDTH / 3,
+            top: PAD_TOP + row * PAD_HEIGHT / 3,
+            right: (column + 1) * PAD_WIDTH / 3 - 1,
+            bottom: PAD_TOP + (row + 1) * PAD_HEIGHT / 3 - 1,
+        }
+    }
+
+    fn row(left: i32, right: i32, y: i32) -> Self {
+        Self {
+            left,
+            top: y,
+            right,
+            bottom: y,
+        }
+    }
+
+    /// Without its outermost pixels.
+    fn inset(self) -> Self {
+        Self {
+            left: self.left + 1,
+            top: self.top + 1,
+            right: self.right - 1,
+            bottom: self.bottom - 1,
+        }
+    }
+
+    fn centre(self) -> (i32, i32) {
+        ((self.left + self.right) / 2, (self.top + self.bottom) / 2)
+    }
+
+    fn window(self) -> [u16; 4] {
+        [self.left, self.top, self.right, self.bottom].map(|at| at as u16)
+    }
 }
