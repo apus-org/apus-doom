@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "apus"
 version = "0.1.0"
-source = "git+https://github.com/apus-org/apus-rs#caf7ec10dde28774ff43c2b12b86a8da7e8ec8c3"
+source = "git+https://github.com/apus-org/apus-rs#e3c0b764ba07320654dfd5967c849d9c738e5552"
 dependencies = [
  "cortex-m",
  "critical-section",
