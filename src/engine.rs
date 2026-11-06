@@ -27,8 +27,9 @@ struct Zone([u8; ZONE_SIZE]);
 static ZONE: ConstStaticCell<Zone> = ConstStaticCell::new(Zone([0; ZONE_SIZE]));
 
 static TICS: AtomicU32 = AtomicU32::new(0);
+static SYSCLK: AtomicU32 = AtomicU32::new(0);
 
-/// What the platform functions work on.
+/// Shared by the platform functions.
 pub(crate) struct Platform {
     pub wads: Wads,
     pub screen: Screen,
@@ -102,6 +103,7 @@ impl Engine {
             palette: None,
         });
         *PLATFORM.0.borrow_mut() = Some(platform);
+        SYSCLK.store(sysclk, Ordering::Relaxed);
         syst.set_clock_source(SystClkSource::Core);
         syst.set_reload(sysclk / TIC_RATE - 1);
         syst.clear_current();
@@ -124,6 +126,38 @@ impl Engine {
         // SAFETY: `init` has set the engine up.
         unsafe { D_DoomStep() }
     }
+}
+
+/// Core clock cycles since `Engine::init`, wrapping after 2³² of them.
+pub fn cycles() -> u32 {
+    let period = SYST::get_reload() + 1;
+    loop {
+        let tics = TICS.load(Ordering::Relaxed);
+        let left = SYST::get_current();
+        if TICS.load(Ordering::Relaxed) == tics {
+            return tics.wrapping_mul(period).wrapping_add(period - 1 - left);
+        }
+    }
+}
+
+/// The core clock in Hz.
+pub fn clock_hz() -> u32 {
+    SYSCLK.load(Ordering::Relaxed)
+}
+
+/// Posts a key going down (`pressed`) or up to the engine.
+pub(crate) fn post_key(key: u8, pressed: bool) {
+    let kind = if pressed {
+        EventKind::KeyDown
+    } else {
+        EventKind::KeyUp
+    };
+    let event = Event {
+        kind,
+        key: key.into(),
+    };
+    // SAFETY: the engine copies what it needs from the event.
+    unsafe { D_PostEvent(&event) };
 }
 
 impl Platform {
@@ -191,17 +225,7 @@ extern "C" fn I_GetTime() -> i32 {
 #[unsafe(no_mangle)]
 extern "C" fn I_StartTic() {
     for (key, pressed) in with(|p| p.controls.poll()) {
-        let kind = if pressed {
-            EventKind::KeyDown
-        } else {
-            EventKind::KeyUp
-        };
-        let event = Event {
-            kind,
-            key: key.into(),
-        };
-        // SAFETY: the engine copies what it needs from the event.
-        unsafe { D_PostEvent(&event) };
+        post_key(key, pressed);
     }
 }
 

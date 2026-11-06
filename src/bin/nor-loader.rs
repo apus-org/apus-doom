@@ -1,5 +1,5 @@
-//! Writes an image into the NOR flash as `tools/wad-flash` sends it over the VCOM port, in 4 KiB
-//! sectors with a CRC-32 each:
+//! Writes an image arriving over the VCOM port into the NOR flash, in 4 KiB sectors with a
+//! CRC-32 each:
 //!
 //! - `L` → `L`.
 //! - `C`, count (u16), a CRC per sector from 0 → `C` and a bitmap of the sectors that differ, or

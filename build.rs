@@ -3,25 +3,40 @@ use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const ENGINE: &[(&str, Option<&str>)] = &[
-    ("W_FETCH", None),
-    ("SCREEN_WIDTH", Some("240")),
-    ("SCREEN_HEIGHT", Some("160")),
-    ("VIEW_WINDOW_WIDTH", Some("80")),
-    ("VIEW_WINDOW_HEIGHT", Some("58")),
-    ("MAP_WIDTH", Some("80")),
-    ("TEXTURE_SHIFT", Some("0")),
-    ("SPRITE_SHIFT", Some("2")),
-    ("NUKAGE_COLOR", Some("104")),
-    ("MAX_DRAWSEGS", Some("64")),
-    ("MAX_OPENINGS", Some("512")),
-    ("MAX_INTERCEPTS", Some("32")),
-    ("SMALL_TRIG", None),
-    ("ST_PARTIAL_REFRESH", None),
-    ("NO_DEMOS", None),
+/// Platform functions the `regression` binary wraps.
+const WRAPPED: &[&str] = &[
+    "R_DrawColumnWall",
+    "R_DrawColumnSprite",
+    "R_DrawFuzzColumn",
+    "R_DrawColumnFlat",
+    "V_ClearViewWindow",
+    "V_DrawPatchScaled",
+    "V_DrawPatchNotScaled",
+    "V_DrawBackground",
+    "V_DrawRaw",
+    "V_DrawRawRect",
+    "V_DrawLine",
+    "I_SetPalette",
+    "I_GetTime",
+    "I_StartTic",
 ];
 
+/// Engine options: a name, and a number or nothing.
+fn options(path: &str) -> Vec<(String, Option<i64>)> {
+    let text = fs::read_to_string(path).expect(path);
+    let table: toml::Table = text.parse().expect(path);
+    table
+        .into_iter()
+        .map(|(name, value)| match value {
+            toml::Value::Boolean(true) => (name, None),
+            toml::Value::Integer(number) => (name, Some(number)),
+            other => panic!("{path}: {name} = {other}: want true or a number"),
+        })
+        .collect()
+}
+
 fn main() {
+    let options = options("femto-doom.toml");
     let engine = Path::new("femto-doom/src");
     let mut sources: Vec<PathBuf> = fs::read_dir(engine)
         .expect("femto-doom/src missing: git submodule update --init")
@@ -38,13 +53,13 @@ fn main() {
         .warnings(true)
         .extra_warnings(true)
         .include(engine);
-    for (name, value) in ENGINE {
-        build.define(name, *value);
+    for (name, value) in &options {
+        build.define(name, value.map(|number| number.to_string()).as_deref());
     }
     build.files(&sources).compile("femtodoom");
 
     let mut config = String::new();
-    for (name, value) in ENGINE {
+    for (name, value) in &options {
         if let Some(value) = value {
             writeln!(config, "pub const {name}: usize = {value};").unwrap();
         }
@@ -65,5 +80,10 @@ fn main() {
     );
     println!("cargo:rustc-link-lib=static=gcc");
 
+    for name in WRAPPED {
+        println!("cargo:rustc-link-arg-bin=regression=--wrap={name}");
+    }
+
     println!("cargo:rerun-if-changed=femto-doom/src");
+    println!("cargo:rerun-if-changed=femto-doom.toml");
 }

@@ -1,4 +1,4 @@
-//! The two WADs in the NOR flash, as `tools/wad-flash` writes them, read through a line cache.
+//! The two WADs in the NOR flash, read through a line cache.
 
 use crc::{CRC_32_ISO_HDLC, Crc};
 use static_cell::ConstStaticCell;

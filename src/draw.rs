@@ -18,13 +18,13 @@ const FRACBITS: u32 = 16;
 
 #[repr(C)]
 pub struct DrawColumnVars {
-    x: i16,
-    yl: i16,
-    yh: i16,
-    fracstep: u16,
-    texturemid: i32,
-    source: *const u8,
-    colormap: *const u8,
+    pub(crate) x: i16,
+    pub(crate) yl: i16,
+    pub(crate) yh: i16,
+    pub(crate) fracstep: u16,
+    pub(crate) texturemid: i32,
+    pub(crate) source: *const u8,
+    pub(crate) colormap: *const u8,
 }
 
 unsafe extern "C" {
@@ -32,7 +32,7 @@ unsafe extern "C" {
     static fullcolormap: *const u8;
 }
 
-/// What drawing keeps between calls.
+/// Drawing state kept between calls.
 pub(crate) struct State {
     colormap: Colormap,
     fuzz: usize,
