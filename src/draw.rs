@@ -4,11 +4,12 @@
 
 use core::ops::Range;
 
+use static_cell::ConstStaticCell;
+
 use crate::config::{
     SCREEN_HEIGHT, SCREEN_WIDTH, SPRITE_SHIFT, TEXTURE_SHIFT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH,
 };
 use crate::engine::{self, Platform};
-use crate::screen::Layer;
 use crate::wads::Wads;
 
 const COLEXTRABITS: u32 = 7;
@@ -37,13 +38,18 @@ pub(crate) struct State {
     fuzz: usize,
 }
 
+static COLORMAP: ConstStaticCell<[u8; 256]> = ConstStaticCell::new([0; 256]);
+
 impl State {
-    pub const fn new() -> Self {
+    /// # Panics
+    ///
+    /// On a second call.
+    pub fn new() -> Self {
         Self {
             colormap: Colormap {
                 at: 0,
                 filled: 0,
-                data: [0; 256],
+                data: COLORMAP.take(),
             },
             fuzz: 0,
         }
@@ -54,7 +60,7 @@ impl State {
 struct Colormap {
     at: usize,
     filled: u8,
-    data: [u8; 256],
+    data: &'static mut [u8; 256],
 }
 
 impl Colormap {
@@ -147,7 +153,7 @@ fn draw_column(p: &mut Platform, d: &DrawColumnVars, shift: usize) {
         }
     }
     p.screen
-        .draw(Layer::View, d.x.into(), d.yl.into(), 1, &column[..count]);
+        .draw_view(d.x.into(), d.yl.into(), &column[..count]);
 }
 
 #[unsafe(no_mangle)]
@@ -169,12 +175,12 @@ extern "C" fn R_DrawColumnFlat(color: u8, dcvars: *const DrawColumnVars) {
     // SAFETY: the engine passes its own column.
     let d = unsafe { &*dcvars };
     if let Some(count) = rows(d) {
-        engine::with(|p| {
-            p.screen
-                .fill(Layer::View, d.x.into(), d.yl.into(), 1, count, color)
-        });
+        engine::with(|p| p.screen.fill_view(d.x.into(), d.yl.into(), 1, count, color));
     }
 }
+
+/// The light level of COLORMAP that shades fuzz columns.
+const FUZZ_LIGHT: usize = 6;
 
 /// Rows of a fuzz column drawn shaded (1) and left alone (-1).
 const FUZZ: [i8; 50] = [
@@ -192,7 +198,7 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
         return;
     }
     // SAFETY: the engine sets fullcolormap up before it draws.
-    let shade = unsafe { fullcolormap }.addr() + 6 * 256;
+    let shade = unsafe { fullcolormap }.addr() + FUZZ_LIGHT * 256;
     engine::with(|p| {
         let first =
             first_frac(d).wrapping_add(((yl - i32::from(d.yl)) * i32::from(d.fracstep)) as u16);
@@ -221,16 +227,14 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
                     .get(&mut p.wads, texel(&tex, frac, SPRITE_SHIFT));
                 len += 1;
             } else if len > 0 {
-                p.screen
-                    .draw(Layer::View, d.x.into(), start, 1, &run[..len]);
+                p.screen.draw_view(d.x.into(), start, &run[..len]);
                 len = 0;
             }
             frac = frac.wrapping_add(d.fracstep);
             p.draw.fuzz = (p.draw.fuzz + 1) % FUZZ.len();
         }
         if len > 0 {
-            p.screen
-                .draw(Layer::View, d.x.into(), start, 1, &run[..len]);
+            p.screen.draw_view(d.x.into(), start, &run[..len]);
         }
     });
 }
@@ -239,7 +243,7 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
 extern "C" fn V_ClearViewWindow() {
     engine::with(|p| {
         p.screen
-            .fill(Layer::View, 0, 0, VIEW_WINDOW_WIDTH, VIEW_WINDOW_HEIGHT, 0)
+            .fill_view(0, 0, VIEW_WINDOW_WIDTH, VIEW_WINDOW_HEIGHT, 0)
     });
 }
 
@@ -252,7 +256,7 @@ extern "C" fn V_DrawLine(x0: i16, y0: i16, x1: i16, y1: i16, color: u8) {
     let mut err = dx + dy;
     engine::with(|p| {
         loop {
-            p.screen.fill(Layer::View, x, y, 1, 1, color);
+            p.screen.fill_view(x, y, 1, 1, color);
             if x == x1 && y == y1 {
                 break;
             }
@@ -318,7 +322,7 @@ extern "C" fn V_DrawPatchNotScaled(x: i16, y: i16, patch: *const u8) {
             while let Some((top, len)) = post(&mut p.wads, at) {
                 p.wads.fetch(at + 3, &mut pixels[..len]);
                 p.screen
-                    .draw(Layer::Screen, x + column as i32, y + top, 1, &pixels[..len]);
+                    .draw_screen(x + column as i32, y + top, 1, &pixels[..len]);
                 at += len + 4;
             }
         }
@@ -372,7 +376,7 @@ extern "C" fn V_DrawPatchScaled(x: i16, y: i16, patch: *const u8) {
                     *pixel = source[usize::from(step >> 8)];
                     step = step.wrapping_add(DYI);
                 }
-                p.screen.draw(Layer::Screen, dc_x, yl, 1, &column[..count]);
+                p.screen.draw_screen(dc_x, yl, 1, &column[..count]);
                 at += len + 4;
             }
         }
@@ -389,8 +393,7 @@ extern "C" fn V_DrawBackground(tile: *const u8) {
             for chunk in row.chunks_mut(64) {
                 chunk.copy_from_slice(&source[..chunk.len()]);
             }
-            p.screen
-                .draw(Layer::Screen, 0, y as i32, SCREEN_WIDTH, &row);
+            p.screen.draw_screen(0, y as i32, SCREEN_WIDTH, &row);
         }
     });
 }
@@ -405,13 +408,8 @@ extern "C" fn V_DrawRaw(offset: u32, pixels: *const u8, length: u32) {
             let x = at % SCREEN_WIDTH;
             let n = (SCREEN_WIDTH - x).min(end - at);
             p.wads.fetch(source, &mut row[..n]);
-            p.screen.draw(
-                Layer::Screen,
-                x as i32,
-                (at / SCREEN_WIDTH) as i32,
-                n,
-                &row[..n],
-            );
+            p.screen
+                .draw_screen(x as i32, (at / SCREEN_WIDTH) as i32, n, &row[..n]);
             source += n;
             at += n;
         }
@@ -426,13 +424,8 @@ extern "C" fn V_DrawRawRect(pixels: *const u8, x: i16, y: i16, w: i16, h: i16) {
         for dy in 0..h.max(0) as usize {
             p.wads
                 .fetch(pixels.addr() + dy * SCREEN_WIDTH, &mut row[..w]);
-            p.screen.draw(
-                Layer::Screen,
-                x.into(),
-                i32::from(y) + dy as i32,
-                w,
-                &row[..w],
-            );
+            p.screen
+                .draw_screen(x.into(), i32::from(y) + dy as i32, w, &row[..w]);
         }
     });
 }

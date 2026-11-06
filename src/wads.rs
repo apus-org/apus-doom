@@ -1,6 +1,7 @@
 //! The two WADs in the NOR flash, as `tools/wad-flash` writes them, read through a line cache.
 
 use crc::{CRC_32_ISO_HDLC, Crc};
+use static_cell::ConstStaticCell;
 
 use crate::nor::Nor;
 
@@ -26,25 +27,39 @@ pub enum Error {
     Damaged,
 }
 
-#[derive(Clone, Copy)]
 struct Set {
     /// Line number + 1 per way, 0 for none.
     tags: [u32; WAYS],
-    /// A permutation of 0..WAYS, 0 being the most recently used way.
-    ages: [u8; WAYS],
+    /// When each way was last used, 0 for never.
+    used: [u32; WAYS],
     data: [[u8; LINE]; WAYS],
 }
+
+impl Set {
+    const EMPTY: Self = Self {
+        tags: [0; WAYS],
+        used: [0; WAYS],
+        data: [[0; LINE]; WAYS],
+    };
+}
+
+static CACHE: ConstStaticCell<[Set; SETS]> = ConstStaticCell::new([Set::EMPTY; SETS]);
 
 pub struct Wads {
     nor: Nor,
     graphics: usize,
     maps: usize,
     end: usize,
-    sets: [Set; SETS],
+    clock: u32,
+    sets: &'static mut [Set; SETS],
 }
 
 impl Wads {
     /// Finds the image and checks both WADs against their CRCs.
+    ///
+    /// # Panics
+    ///
+    /// On a second call.
     pub fn open(mut nor: Nor) -> Result<Self, Error> {
         let mut header = [0; HEADER];
         read(&mut nor, 0, &mut header);
@@ -67,11 +82,8 @@ impl Wads {
             graphics: BASE + word(8),
             maps: BASE + word(20),
             end,
-            sets: [Set {
-                tags: [0; WAYS],
-                ages: [0, 1, 2, 3],
-                data: [[0; LINE]; WAYS],
-            }; SETS],
+            clock: 0,
+            sets: CACHE.take(),
         })
     }
 
@@ -107,16 +119,13 @@ impl Wads {
     }
 
     fn line(&mut self, number: usize) -> &[u8; LINE] {
+        self.clock = self.clock.wrapping_add(1);
         let set = &mut self.sets[number % SETS];
         let tag = number as u32 + 1;
         let way = match set.tags.iter().position(|&t| t == tag) {
             Some(way) => way,
             None => {
-                let way = set
-                    .ages
-                    .iter()
-                    .position(|&age| age as usize == WAYS - 1)
-                    .unwrap_or(0);
+                let way = (0..WAYS).min_by_key(|&way| set.used[way]).unwrap_or(0);
                 let first = number * LINE;
                 let len = (self.end - first).min(LINE);
                 read(&mut self.nor, first, &mut set.data[way][..len]);
@@ -124,13 +133,7 @@ impl Wads {
                 way
             }
         };
-        let age = set.ages[way];
-        for other in &mut set.ages {
-            if *other < age {
-                *other += 1;
-            }
-        }
-        set.ages[way] = 0;
+        set.used[way] = self.clock;
         &set.data[way]
     }
 }

@@ -183,6 +183,4 @@ extern "C" fn I_FinishUpdate() {}
 extern "C" fn wipe_StartScreen() {}
 
 #[unsafe(no_mangle)]
-extern "C" fn D_Wipe() {
-    I_FinishUpdate();
-}
+extern "C" fn D_Wipe() {}
