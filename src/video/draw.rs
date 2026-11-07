@@ -71,6 +71,7 @@ impl Colormap {
         }
     }
 
+    #[inline]
     fn get(&mut self, wads: &mut Wads, index: u8) -> u8 {
         let chunk = index >> 5;
         if self.filled & (1 << chunk) == 0 {
