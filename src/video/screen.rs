@@ -150,10 +150,14 @@ impl Screen {
         self.start(Layer::View.window(&columns, &rows));
         let wide = span(&VIEW_X, columns.start);
         let first = (rows.start as i32 - y) as usize;
-        for (row, &index) in rows.zip(&pixels[first..]) {
+        let mut top = rows.start;
+        for run in pixels[first..first + rows.len()].chunk_by(|a, b| a == b) {
+            let bottom = top + run.len();
+            let tall = u32::from(VIEW_Y[bottom] - VIEW_Y[top]);
             let Ok(()) = self
                 .bus
-                .send_repeated_pixel(self.colors[usize::from(index)], wide * span(&VIEW_Y, row));
+                .send_repeated_pixel(self.colors[usize::from(run[0])], wide * tall);
+            top = bottom;
         }
     }
 
