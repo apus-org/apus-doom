@@ -7,7 +7,7 @@ use core::ops::Range;
 use static_cell::ConstStaticCell;
 
 use crate::config::{
-    SCREEN_HEIGHT, SCREEN_WIDTH, SPRITE_SHIFT, TEXTURE_SHIFT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH,
+    SCREEN_HEIGHT, SCREEN_WIDTH, TEXTURE_SHIFT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH,
 };
 use crate::engine::{self, Platform};
 use crate::storage::wads::Wads;
@@ -168,7 +168,7 @@ extern "C" fn R_DrawColumnWall(dcvars: *const DrawColumnVars) {
 extern "C" fn R_DrawColumnSprite(dcvars: *const DrawColumnVars) {
     // SAFETY: the engine passes its own column.
     let d = unsafe { &*dcvars };
-    engine::with(|p| draw_column(p, d, SPRITE_SHIFT));
+    engine::with(|p| draw_column(p, d, 0));
 }
 
 #[unsafe(no_mangle)]
@@ -211,7 +211,7 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
             first,
             d.fracstep,
             (yh - yl + 1) as usize,
-            SPRITE_SHIFT,
+            0,
         );
         p.draw.colormap.select(shade);
         let mut frac = first;
@@ -222,10 +222,7 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
                 if len == 0 {
                     start = y;
                 }
-                run[len] = p
-                    .draw
-                    .colormap
-                    .get(&mut p.wads, texel(&tex, frac, SPRITE_SHIFT));
+                run[len] = p.draw.colormap.get(&mut p.wads, texel(&tex, frac, 0));
                 len += 1;
             } else if len > 0 {
                 p.screen.draw_view(d.x.into(), start, &run[..len]);
