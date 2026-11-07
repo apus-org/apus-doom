@@ -63,8 +63,7 @@ pub fn new(spi: pac::SPI2, pins: Pins, rcc: &mut Rcc) -> Result<Nor, [u8; 3]> {
         FREQUENCY,
         rcc,
     );
-    // SAFETY: only the speed bits of PB13 and PB15, which this function owns; 24 MHz needs fast
-    // SCK and MOSI edges, which the HAL does not set for alternate functions.
+    // SAFETY: only the speed bits of PB13 and PB15, which this function owns.
     unsafe {
         (*pac::GPIOB::ptr())
             .ospeedr

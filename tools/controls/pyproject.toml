@@ -1,14 +1,14 @@
 [project]
-name = "keyboard"
+name = "controls"
 version = "0.1.0"
-description = "Plays apus-doom with a computer's keyboard over the VCOM port"
+description = "Plays apus-doom with a keyboard or gamepad over the VCOM port"
 requires-python = ">=3.12"
 license = "GPL-2.0-or-later"
 authors = [{ name = "Jakob Jungreuthmayer" }]
 dependencies = ["pygame-ce>=2.5", "pyserial>=3.5"]
 
 [project.scripts]
-keyboard = "keyboard.cli:main"
+controls = "controls.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.9,<0.10"]

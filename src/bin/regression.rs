@@ -31,8 +31,8 @@ impl Times {
         self.max = self.max.max(us);
     }
 
-    /// The upper end of the bin below which `per_mille` ‰ of the tics took; the longest time if
-    /// that is the last bin, which holds every longer time too.
+    /// The upper end of the bin below which `per_mille` ‰ of the tics took; the longest time for
+    /// the last bin.
     fn quantile(&self, per_mille: u32) -> u32 {
         let wanted = self.count * per_mille / 1000;
         let mut seen = 0;

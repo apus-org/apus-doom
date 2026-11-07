@@ -41,8 +41,7 @@ impl Port {
         }
     }
 
-    /// Fills `buf`; false if the sender stopped or a byte was lost. After a noise or framing error
-    /// the byte still follows, and the CRC tells whether it is right.
+    /// Fills `buf`; false if the sender stopped or a byte was lost.
     fn bytes(&mut self, buf: &mut [u8]) -> bool {
         for slot in buf {
             let mut polls = 0;

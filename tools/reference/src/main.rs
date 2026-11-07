@@ -14,7 +14,6 @@ mod script;
 
 use hash::{Call, MAPS, START};
 
-/// Enough for the engine on 64-bit pointers.
 const ZONE_SIZE: usize = 1 << 17;
 
 unsafe extern "C" {

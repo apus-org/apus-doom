@@ -1,4 +1,4 @@
-"""The nor-loader firmware's protocol on the VCOM port, as src/bin/nor-loader.rs describes it."""
+"""The nor-loader firmware's protocol on the VCOM port."""
 
 import struct
 import zlib

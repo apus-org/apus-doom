@@ -1,4 +1,4 @@
-from keyboard.frame import LEFT, SELECT, START, A, frame
+from controls.frame import LEFT, SELECT, START, A, frame
 
 
 def test_no_keys() -> None:

@@ -75,7 +75,7 @@ struct Event {
     key: i16,
 }
 
-/// The game; there is only one, as the engine's state is global.
+/// The game; there is only one.
 pub struct Engine {
     _private: (),
 }

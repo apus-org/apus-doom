@@ -10,7 +10,7 @@ const VERSION: u32 = 1;
 const HEADER: usize = 32;
 const CRC: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 
-/// Where the engine sees the NOR: nothing is mapped there, so a read past `W_Fetch` faults.
+/// Where the engine sees the NOR.
 pub const BASE: usize = 0x6000_0000;
 
 const LINE: usize = 32;

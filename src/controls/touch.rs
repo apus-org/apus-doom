@@ -1,7 +1,4 @@
 //! The touch pad on the panel below the screen, to move, turn and strafe.
-//!
-//! The TSC2046 is read with integer arithmetic over apus-rs's SPI1, not with apus-rs's `Touch`,
-//! whose floating point costs 4 KB of flash.
 
 use apus::bsp::display::{DISPLAY_HEIGHT, DISPLAY_WIDTH};
 use apus::bsp::touch::TouchPins;

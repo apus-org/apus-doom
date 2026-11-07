@@ -1,7 +1,7 @@
 """Writes femto-doom's two WADs into the NOR flash through the nor-loader firmware, skipping sectors
 that already hold the right bytes.
 
-usage: uv run --project tools/wad-flash wad-flash <GRAPHICS.WAD> <MAPS.WAD> [--port PORT]
+usage: wad-flash <GRAPHICS.WAD> <MAPS.WAD> [--port PORT]
 """
 
 import argparse
