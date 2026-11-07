@@ -8,8 +8,8 @@ pub mod script;
 
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use crate::draw::DrawColumnVars;
 use crate::engine::{self, Engine};
+use crate::video::draw::DrawColumnVars;
 use hash::{Call, MAPS, START};
 
 static STEPS: AtomicU32 = AtomicU32::new(0);

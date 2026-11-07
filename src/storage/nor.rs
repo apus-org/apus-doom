@@ -15,7 +15,7 @@ use embedded_hal::spi::{Operation, SpiDevice};
 use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
 use w25q32jv::W25q32jv;
 
-use crate::spi2::Bus;
+use crate::storage::spi2::Bus;
 
 pub const JEDEC_ID: [u8; 3] = [0xef, 0x40, 0x18];
 const FREQUENCY: KiloHertz = KiloHertz(24_000);

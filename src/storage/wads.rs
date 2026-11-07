@@ -3,7 +3,7 @@
 use crc::{CRC_32_ISO_HDLC, Crc};
 use static_cell::ConstStaticCell;
 
-use crate::nor::Nor;
+use crate::storage::nor::Nor;
 
 const MAGIC: &[u8; 4] = b"WADS";
 const VERSION: u32 = 1;

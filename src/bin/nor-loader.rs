@@ -16,7 +16,7 @@ use apus::hal::prelude::*;
 use apus::hal::serial::Error;
 use apus::hal::time::Bps;
 use apus::peripherals::serial::usart3::{self, Usart3};
-use apus_doom::nor::{self, Nor};
+use apus_doom::storage::nor::{self, Nor};
 use cortex_m_rt::entry;
 use crc::{CRC_32_ISO_HDLC, Crc};
 use defmt_rtt as _;

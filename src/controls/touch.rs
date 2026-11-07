@@ -1,11 +1,8 @@
-//! The game's keys: a touch pad on the panel below the screen to move, turn and strafe, USER0
-//! to fire, USER1 to use, WAKE_UP for the menu, and a computer's keyboard.
+//! The touch pad on the panel below the screen, to move, turn and strafe.
 //!
 //! The TSC2046 is read with integer arithmetic over apus-rs's SPI1, not with apus-rs's `Touch`,
 //! whose floating point costs 4 KB of flash.
 
-use apus::bsp::buttons::Buttons;
-use apus::bsp::buttons::button::ButtonLike;
 use apus::bsp::display::{DISPLAY_HEIGHT, DISPLAY_WIDTH};
 use apus::bsp::touch::TouchPins;
 use apus::hal::gpio::gpiof::PF2;
@@ -15,20 +12,9 @@ use embedded_hal::digital::InputPin;
 use embedded_hal::spi::{Operation, SpiDevice};
 use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
 
+use super::{DOWN, L, LEFT, R, RIGHT, UP};
 use crate::config::SCREEN_HEIGHT;
-use crate::keyboard::Keyboard;
-use crate::screen::Screen;
-
-/// femto-doom's keys, one bit each.
-const A: u16 = 1 << 0;
-const B: u16 = 1 << 1;
-const L: u16 = 1 << 2;
-const R: u16 = 1 << 3;
-const UP: u16 = 1 << 4;
-const DOWN: u16 = 1 << 5;
-const LEFT: u16 = 1 << 6;
-const RIGHT: u16 = 1 << 7;
-const START: u16 = 1 << 8;
+use crate::video::screen::Screen;
 
 /// The pad's cells, top row first: the keys each sends and the arrows it shows.
 const PAD: [[(u16, &[Arrow]); 3]; 3] = [
@@ -67,62 +53,25 @@ const READ_Z2: u8 = 0xc0;
 const RAW_X: (i32, i32) = (360, 3840);
 const RAW_Y: (i32, i32) = (3761, 350);
 
-type TouchSpi = ExclusiveDevice<Spi1, Spi1Cs, NoDelay>;
-
-pub struct Controls {
-    buttons: Buttons,
-    touch: TouchSpi,
+pub struct Touch {
+    spi: ExclusiveDevice<Spi1, Spi1Cs, NoDelay>,
     pen: PF2<Input<PullUp>>,
-    keyboard: Keyboard,
-    held: u16,
 }
 
-impl Controls {
+impl Touch {
     /// The TSC2046 on `spi`, chip select `cs`, as apus-rs sets them up.
-    pub fn new(
-        buttons: Buttons,
-        spi: Spi1,
-        cs: Spi1Cs,
-        pins: TouchPins,
-        keyboard: Keyboard,
-    ) -> Self {
-        let Ok(touch) = ExclusiveDevice::new_no_delay(spi, cs);
+    pub fn new(spi: Spi1, cs: Spi1Cs, pins: TouchPins) -> Self {
+        let Ok(spi) = ExclusiveDevice::new_no_delay(spi, cs);
         let pen = cortex_m::interrupt::free(|cs| pins.penirq.into_pull_up_input(cs));
-        Self {
-            buttons,
-            touch,
-            pen,
-            keyboard,
-            held: 0,
-        }
-    }
-
-    /// The keys that went down (`true`) or up since the last call, as femto-doom numbers them.
-    pub fn poll(&mut self) -> impl Iterator<Item = (u8, bool)> + use<> {
-        let buttons = [
-            (self.buttons.user_0.pressed(), B),
-            (self.buttons.user_1.pressed(), A),
-            (self.buttons.wake_up.pressed(), START),
-        ];
-        let now = buttons
-            .into_iter()
-            .filter(|&(pressed, _)| pressed)
-            .fold(self.pad() | self.keyboard.keys(), |keys, (_, key)| {
-                keys | key
-            });
-        let changed = now ^ self.held;
-        self.held = now;
-        (0..u16::BITS as u8)
-            .filter(move |&key| changed >> key & 1 != 0)
-            .map(move |key| (key, now >> key & 1 != 0))
+        Self { spi, pen }
     }
 
     /// The keys of the pad cell under the touch.
-    fn pad(&mut self) -> u16 {
+    pub fn keys(&mut self) -> u16 {
         if !matches!(self.pen.is_low(), Ok(true)) {
             return 0;
         }
-        let Some((x, y)) = self.touch() else {
+        let Some((x, y)) = self.position() else {
             return 0;
         };
         let x = along(x, RAW_X, PAD_WIDTH);
@@ -134,7 +83,7 @@ impl Controls {
     }
 
     /// Raw X and Y, if the panel is pressed as firmly as apus-rs's default threshold asks.
-    fn touch(&mut self) -> Option<(u16, u16)> {
+    fn position(&mut self) -> Option<(u16, u16)> {
         let [x, y, z1, z2] = [READ_X, READ_Y, READ_Z1, READ_Z2].map(|command| self.sample(command));
         let (x, y, z1, z2) = (x?, y?, u32::from(z1?), u32::from(z2?));
         (z1 > 0 && u32::from(x) * z2.saturating_sub(z1) < 4096 * z1).then_some((x, y))
@@ -142,7 +91,7 @@ impl Controls {
 
     fn sample(&mut self, command: u8) -> Option<u16> {
         let mut reply = [0; 2];
-        self.touch
+        self.spi
             .transaction(&mut [Operation::Write(&[command]), Operation::Read(&mut reply)])
             .ok()?;
         Some(u16::from_be_bytes(reply) >> 3 & 0xfff)

@@ -9,20 +9,18 @@ use apus::hal::pac;
 use apus::peripherals::spi::spi1;
 
 use crate::controls::Controls;
+use crate::controls::keyboard::Keyboard;
+use crate::controls::touch::{self, Touch};
 use crate::engine::Engine;
-use crate::keyboard::Keyboard;
-use crate::screen::Screen;
-use crate::wads::Wads;
+use crate::storage::nor;
+use crate::storage::wads::Wads;
+use crate::video::screen::Screen;
 
 pub mod controls;
-pub mod draw;
 pub mod engine;
-pub mod keyboard;
-pub mod nor;
 pub mod regression;
-pub mod screen;
-pub mod spi2;
-pub mod wads;
+pub mod storage;
+pub mod video;
 
 /// The engine's numeric build options.
 pub mod config {
@@ -56,11 +54,12 @@ pub fn start(p: pac::Peripherals, core: cortex_m::Peripherals) -> Engine {
         .unwrap_or_else(|id| defmt::panic!("JEDEC ID {=[u8]:02x}", id));
     let wads = Wads::open(nor).unwrap_or_else(|error| defmt::panic!("WAD image: {}", error));
     let mut screen = Screen::new(display::init(res.display, BusyDelay::new(sysclk)));
-    controls::draw_pad(&mut screen);
+    touch::draw_pad(&mut screen);
 
     let (spi, cs) = spi1::init(res.peripherals.spi1, res.spi1, SPI1_FREQUENCY, &mut res.rcc);
+    let touch = Touch::new(spi, cs, res.touch);
     let keyboard = Keyboard::new(res.peripherals.usart3, res.usart3, &mut res.rcc);
-    let controls = Controls::new(Buttons::new(res.buttons), spi, cs, res.touch, keyboard);
+    let controls = Controls::new(Buttons::new(res.buttons), touch, keyboard);
 
     Engine::init(wads, screen, controls, core.SYST, sysclk)
 }

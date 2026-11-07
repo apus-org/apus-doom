@@ -10,7 +10,7 @@ use crate::config::{
     SCREEN_HEIGHT, SCREEN_WIDTH, SPRITE_SHIFT, TEXTURE_SHIFT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH,
 };
 use crate::engine::{self, Platform};
-use crate::wads::Wads;
+use crate::storage::wads::Wads;
 
 const COLEXTRABITS: u32 = 7;
 const COLBITS: usize = 9;

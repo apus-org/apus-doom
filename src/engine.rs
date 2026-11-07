@@ -14,9 +14,9 @@ use cortex_m_rt::exception;
 use static_cell::{ConstStaticCell, StaticCell};
 
 use crate::controls::Controls;
-use crate::draw;
-use crate::screen::Screen;
-use crate::wads::Wads;
+use crate::storage::wads::Wads;
+use crate::video::draw;
+use crate::video::screen::Screen;
 
 const ZONE_SIZE: usize = 6144;
 const TIC_RATE: u32 = 35;
