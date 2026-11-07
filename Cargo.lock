@@ -40,6 +40,7 @@ dependencies = [
  "panic-probe",
  "portable-atomic",
  "static_cell",
+ "stm32f0xx-hal",
  "toml",
  "w25q32jv",
 ]

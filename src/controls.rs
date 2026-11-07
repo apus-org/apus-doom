@@ -1,5 +1,5 @@
 //! The game's keys: a touch pad on the panel below the screen to move, turn and strafe, USER0
-//! to fire, USER1 to use, WAKE_UP for the menu.
+//! to fire, USER1 to use, WAKE_UP for the menu, and a computer's keyboard.
 //!
 //! The TSC2046 is read with integer arithmetic over apus-rs's SPI1, not with apus-rs's `Touch`,
 //! whose floating point costs 4 KB of flash.
@@ -16,6 +16,7 @@ use embedded_hal::spi::{Operation, SpiDevice};
 use embedded_hal_bus::spi::{ExclusiveDevice, NoDelay};
 
 use crate::config::SCREEN_HEIGHT;
+use crate::keyboard::Keyboard;
 use crate::screen::Screen;
 
 /// femto-doom's keys, one bit each.
@@ -72,18 +73,26 @@ pub struct Controls {
     buttons: Buttons,
     touch: TouchSpi,
     pen: PF2<Input<PullUp>>,
+    keyboard: Keyboard,
     held: u16,
 }
 
 impl Controls {
     /// The TSC2046 on `spi`, chip select `cs`, as apus-rs sets them up.
-    pub fn new(buttons: Buttons, spi: Spi1, cs: Spi1Cs, pins: TouchPins) -> Self {
+    pub fn new(
+        buttons: Buttons,
+        spi: Spi1,
+        cs: Spi1Cs,
+        pins: TouchPins,
+        keyboard: Keyboard,
+    ) -> Self {
         let Ok(touch) = ExclusiveDevice::new_no_delay(spi, cs);
         let pen = cortex_m::interrupt::free(|cs| pins.penirq.into_pull_up_input(cs));
         Self {
             buttons,
             touch,
             pen,
+            keyboard,
             held: 0,
         }
     }
@@ -98,7 +107,9 @@ impl Controls {
         let now = buttons
             .into_iter()
             .filter(|&(pressed, _)| pressed)
-            .fold(self.pad(), |keys, (_, key)| keys | key);
+            .fold(self.pad() | self.keyboard.keys(), |keys, (_, key)| {
+                keys | key
+            });
         let changed = now ^ self.held;
         self.held = now;
         (0..u16::BITS as u8)

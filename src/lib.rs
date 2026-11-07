@@ -10,12 +10,14 @@ use apus::peripherals::spi::spi1;
 
 use crate::controls::Controls;
 use crate::engine::Engine;
+use crate::keyboard::Keyboard;
 use crate::screen::Screen;
 use crate::wads::Wads;
 
 pub mod controls;
 pub mod draw;
 pub mod engine;
+pub mod keyboard;
 pub mod nor;
 pub mod regression;
 pub mod screen;
@@ -57,7 +59,8 @@ pub fn start(p: pac::Peripherals, core: cortex_m::Peripherals) -> Engine {
     controls::draw_pad(&mut screen);
 
     let (spi, cs) = spi1::init(res.peripherals.spi1, res.spi1, SPI1_FREQUENCY, &mut res.rcc);
-    let controls = Controls::new(Buttons::new(res.buttons), spi, cs, res.touch);
+    let keyboard = Keyboard::new(res.peripherals.usart3, res.usart3, &mut res.rcc);
+    let controls = Controls::new(Buttons::new(res.buttons), spi, cs, res.touch, keyboard);
 
     Engine::init(wads, screen, controls, core.SYST, sysclk)
 }
