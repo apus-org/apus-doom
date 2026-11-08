@@ -1,0 +1,21 @@
+connectors:
+  APUS:
+    type: APUS board
+    subtype: Arduino header
+    pinlabels: [3V3, GND, PB13, PB14, PB15, PB12]
+    pins: [3V3, GND, D13, D12, D11, D10]
+  NOR:
+    type: Adafruit 5643
+    subtype: SPI flash, W25Q128JV
+    pinlabels: [VIN, 3V3, GND, SCK, MISO, MOSI, CS]
+
+cables:
+  W1:
+    category: bundle
+    type: jumper wires
+    colors: [RD, BK, YE, GN, BU, WH]
+
+connections:
+  - - APUS: [3V3, GND, D13, D12, D11, D10]
+    - W1: [1-6]
+    - NOR: [VIN, GND, SCK, MISO, MOSI, CS]
