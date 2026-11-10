@@ -12,6 +12,7 @@ concurrency:
 env:
   DOOM1_WAD: /usr/share/games/doom/doom1.wad
   DOOM1_SHA256: 1d7d43be501e67d927e415e0b8f3e29c3bf33075e859721816f652a526cac771
+  ATFE: 21.1.1
 
 jobs:
   firmware:
@@ -26,16 +27,16 @@ jobs:
           components: rustfmt, clippy
           targets: thumbv6m-none-eabi
       - uses: Swatinem/rust-cache@v2
-      - name: Install arm-none-eabi-gcc and flip-link
+      - name: Install Arm Toolchain for Embedded and flip-link
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi
+          curl -sSL "https://github.com/arm/arm-toolchain/releases/download/release-$ATFE-ATfE/ATfE-$ATFE-Linux-x86_64.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/ATfE-$ATFE-Linux-x86_64/bin" >> "$GITHUB_PATH"
           cargo install flip-link --locked
       - run: cargo fmt --all -- --check
       - run: cargo clippy --release --locked -- -D warnings
       - run: cargo build --release --locked
       - name: Sizes
-        run: arm-none-eabi-size target/thumbv6m-none-eabi/release/{apus-doom,regression,nor-loader}
+        run: llvm-size target/thumbv6m-none-eabi/release/{apus-doom,regression,nor-loader}
 
   reference:
     name: reference run

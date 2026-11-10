@@ -48,7 +48,10 @@ fn main() {
     let mut build = cc::Build::new();
     build
         .std("c11")
+        .flag("--target=armv6m-none-eabi")
         .flag("-mcpu=cortex-m0")
+        .flag("-mfloat-abi=soft")
+        .flag("-Oz")
         .flag("-fno-short-enums")
         .warnings(true)
         .extra_warnings(true)
@@ -66,19 +69,6 @@ fn main() {
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     fs::write(out.join("config.rs"), config).unwrap();
-
-    let libgcc = build
-        .get_compiler()
-        .to_command()
-        .arg("-print-libgcc-file-name")
-        .output()
-        .expect("C compiler");
-    let libgcc = PathBuf::from(String::from_utf8(libgcc.stdout).unwrap().trim());
-    println!(
-        "cargo:rustc-link-search=native={}",
-        libgcc.parent().unwrap().display()
-    );
-    println!("cargo:rustc-link-lib=static=gcc");
 
     for name in WRAPPED {
         println!("cargo:rustc-link-arg-bin=regression=--wrap={name}");

@@ -7,5 +7,6 @@ rustflags = ["-C", "link-arg=-Tlink.x", "-C", "link-arg=-Tdefmt.x"]
 runner = "probe-rs run --chip STM32F072VBTx"
 
 [env]
+CC_thumbv6m_none_eabi = "clang"
 DEFMT_LOG = "info"
 DEFMT_RTT_BUFFER_SIZE = "256"

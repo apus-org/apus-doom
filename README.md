@@ -88,8 +88,9 @@ rustup target add thumbv6m-none-eabi
 cargo install flip-link probe-rs-tools
 ```
 
-Also needed: `arm-none-eabi-gcc` for femto-doom's C and [uv](https://docs.astral.sh/uv/) for the
-tools.
+Also needed: [Arm Toolchain for Embedded](https://github.com/arm/arm-toolchain/releases) for
+femto-doom's C, its `clang` first in `PATH` or named by `CC_thumbv6m_none_eabi`, and
+[uv](https://docs.astral.sh/uv/) for the tools.
 
 ### Game data
 
