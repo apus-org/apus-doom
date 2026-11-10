@@ -36,7 +36,8 @@ keyboard or gamepad. The board support comes from [apus-rs](https://github.com/a
 - Game data read in place from a 16 MB SPI NOR flash, through a 512-byte line cache
 - No frame buffer: columns and pictures go straight to the display
 - Touch pad and buttons on the board, keyboard and gamepad over the USB serial port
-- No sound, music, saving or multiplayer
+- Doom's PC speaker sounds and one-voice music on the buzzer, volume on the potentiometer
+- No saving or multiplayer
 
 ## Specs
 
@@ -68,7 +69,7 @@ keyboard or gamepad. The board support comes from [apus-rs](https://github.com/a
 
 - ✓: the level fits into the zone; – needs more and stops with an error
 - Long fights leave corpses and drops, which take zone too
-- No sound, music, saving, demos or multiplayer
+- No saving, demos or multiplayer
 - Shareware episode only
 
 ## Setup
@@ -156,17 +157,17 @@ changing state and the engine's working buffers.
 |--------|----------|
 | Flash | femto-doom code; tables: sine, tangent, angles, things, states; apus-doom, apus-rs |
 | RAM | zone: sectors, lines and things of the level; player, view, draw segments; NOR line cache, panel palette, light map; stack |
-| NOR flash | GRAPHICS.WAD: sprites, wall textures as columns, screens, menus, status bar, palettes, light maps |
+| NOR flash | GRAPHICS.WAD: sprites, wall textures as columns, screens, menus, status bar, palettes, light maps, PC speaker sounds, one-voice songs |
 | | MAPS.WAD: the nine maps with thing and geometry lists |
 
-Left out of `doom1.wad`: sounds, music and the floor textures; floors and ceilings are drawn in
-one colour.
+Left out of `doom1.wad`: the sampled sounds, the full music and the floor textures; floors and
+ceilings are drawn in one colour.
 
 ## Project layout
 
 | Path | Contents |
 |------|----------|
-| [src/](src/) | firmware: engine platform, display, NOR flash, controls |
+| [src/](src/) | firmware: engine platform, display, NOR flash, controls, sound |
 | [src/bin/](src/bin/) | NOR loader and regression run |
 | [femto-doom/](femto-doom/) | engine, submodule |
 | [femto-doom.toml](femto-doom.toml) | engine build options |

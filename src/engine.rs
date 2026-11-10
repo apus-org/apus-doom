@@ -10,10 +10,11 @@ use core::sync::atomic::{AtomicU32, Ordering};
 
 use cortex_m::peripheral::SYST;
 use cortex_m::peripheral::syst::SystClkSource;
-use cortex_m_rt::exception;
+use cortex_m_rt::{ExceptionFrame, exception};
 use static_cell::{ConstStaticCell, StaticCell};
 
 use crate::controls::Controls;
+use crate::sound;
 use crate::storage::wads::Wads;
 use crate::video::draw;
 use crate::video::screen::Screen;
@@ -26,7 +27,7 @@ struct Zone([u8; ZONE_SIZE]);
 
 static ZONE: ConstStaticCell<Zone> = ConstStaticCell::new(Zone([0; ZONE_SIZE]));
 
-static TICS: AtomicU32 = AtomicU32::new(0);
+static TICKS: AtomicU32 = AtomicU32::new(0);
 static SYSCLK: AtomicU32 = AtomicU32::new(0);
 
 /// Shared by the platform functions.
@@ -34,6 +35,8 @@ pub(crate) struct Platform {
     pub wads: Wads,
     pub screen: Screen,
     controls: Controls,
+    knob: sound::Knob,
+    music: sound::Music,
     pub draw: draw::State,
     /// The palette the engine set last, until it is taken over.
     palette: Option<usize>,
@@ -81,8 +84,8 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Sets the game up on the WADs, drawing on `screen`, played with `controls`, with tics
-    /// from `syst` at `sysclk` Hz.
+    /// Sets the game up on the WADs, drawing on `screen`, played with `controls`, its volume
+    /// set with `knob`, with tics from `syst` at `sysclk` Hz.
     ///
     /// # Panics
     ///
@@ -91,6 +94,7 @@ impl Engine {
         wads: Wads,
         screen: Screen,
         controls: Controls,
+        knob: sound::Knob,
         mut syst: SYST,
         sysclk: u32,
     ) -> Self {
@@ -99,13 +103,15 @@ impl Engine {
             wads,
             screen,
             controls,
+            knob,
+            music: sound::Music::default(),
             draw: draw::State::new(),
             palette: None,
         });
         *PLATFORM.0.borrow_mut() = Some(platform);
         SYSCLK.store(sysclk, Ordering::Relaxed);
         syst.set_clock_source(SystClkSource::Core);
-        syst.set_reload(sysclk / TIC_RATE - 1);
+        syst.set_reload(sysclk / sound::RATE - 1);
         syst.clear_current();
         syst.enable_interrupt();
         syst.enable_counter();
@@ -132,10 +138,10 @@ impl Engine {
 pub fn cycles() -> u32 {
     let period = SYST::get_reload() + 1;
     loop {
-        let tics = TICS.load(Ordering::Relaxed);
+        let ticks = TICKS.load(Ordering::Relaxed);
         let left = SYST::get_current();
-        if TICS.load(Ordering::Relaxed) == tics {
-            return tics.wrapping_mul(period).wrapping_add(period - 1 - left);
+        if TICKS.load(Ordering::Relaxed) == ticks {
+            return ticks.wrapping_mul(period).wrapping_add(period - 1 - left);
         }
     }
 }
@@ -173,9 +179,20 @@ impl Platform {
     }
 }
 
+/// Errors and panics end here.
+#[exception]
+unsafe fn HardFault(_frame: &ExceptionFrame) -> ! {
+    // SAFETY: a hard fault stops everything else.
+    unsafe { sound::silence() };
+    loop {
+        cortex_m::asm::nop();
+    }
+}
+
 #[exception]
 fn SysTick() {
-    TICS.store(TICS.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
+    TICKS.store(TICKS.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
+    sound::tick();
 }
 
 fn as_str(message: &CStr) -> &str {
@@ -219,18 +236,27 @@ extern "C" fn I_Quit() -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn I_GetTime() -> i32 {
-    TICS.load(Ordering::Relaxed) as i32
+    (TICKS.load(Ordering::Relaxed) / (sound::RATE / TIC_RATE)) as i32
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn I_StartTic() {
+    with(|p| p.knob.poll());
     for (key, pressed) in with(|p| p.controls.poll()) {
         post_key(key, pressed);
     }
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn DMX_Play(_id: c_int) {}
+extern "C" fn DMX_PlaySound(sound: *const u8, volume: u8) {
+    with(|p| sound::play(&mut p.wads, sound.addr(), volume));
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn DMX_PlaySong(song: *const u8, looping: c_int) {
+    let song = (!song.is_null()).then(|| song.addr());
+    with(|p| p.music.play(&mut p.wads, song, looping != 0));
+}
 
 #[unsafe(no_mangle)]
 extern "C" fn I_SetPalette(palette: *const u8) {
@@ -238,7 +264,9 @@ extern "C" fn I_SetPalette(palette: *const u8) {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn I_FinishUpdate() {}
+extern "C" fn I_FinishUpdate() {
+    with(|p| p.music.read_ahead(&mut p.wads));
+}
 
 #[unsafe(no_mangle)]
 extern "C" fn I_StartWipe() {}

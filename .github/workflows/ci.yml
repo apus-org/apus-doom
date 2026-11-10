@@ -68,7 +68,7 @@ jobs:
       - name: Run
         run: |
           cargo run --release --locked -- "$RUNNER_TEMP/wads/GRAPHICS.WAD" "$RUNNER_TEMP/wads/MAPS.WAD" | tee out.txt
-          grep -q "^HASH a4436573$" out.txt
+          grep -q "^HASH cae04ec3$" out.txt
 
   tools:
     name: ${{ matrix.tool }}

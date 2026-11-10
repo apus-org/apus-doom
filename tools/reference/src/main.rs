@@ -157,7 +157,10 @@ extern "C" fn W_Fetch(src: *const u8, dst: *mut u8, len: u16) {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn DMX_Play(_id: c_int) {}
+extern "C" fn DMX_PlaySound(_sound: *const u8, _volume: u8) {}
+
+#[unsafe(no_mangle)]
+extern "C" fn DMX_PlaySong(_song: *const u8, _looping: c_int) {}
 
 #[unsafe(no_mangle)]
 extern "C" fn I_FinishUpdate() {}

@@ -19,6 +19,7 @@ use crate::video::screen::Screen;
 pub mod controls;
 pub mod engine;
 pub mod regression;
+pub mod sound;
 pub mod storage;
 pub mod video;
 
@@ -60,6 +61,8 @@ pub fn start(p: pac::Peripherals, core: cortex_m::Peripherals) -> Engine {
     let touch = Touch::new(spi, cs, res.touch);
     let keyboard = Keyboard::new(res.peripherals.usart3, res.usart3, &mut res.rcc);
     let controls = Controls::new(Buttons::new(res.buttons), touch, keyboard);
+    sound::init(res.peripherals.tim3, res.buzzer, &mut res.rcc);
+    let knob = sound::Knob::new(res.peripherals.adc, res.potentiometer, &mut res.rcc);
 
-    Engine::init(wads, screen, controls, core.SYST, sysclk)
+    Engine::init(wads, screen, controls, knob, core.SYST, sysclk)
 }
