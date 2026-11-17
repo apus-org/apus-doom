@@ -1,6 +1,6 @@
 //! Doom's PC speaker sounds on the buzzer: TIM3 channel 4 on PC9 counts at the rate of the PC's
-//! timer, so Doom's divisors are its periods. Sounds play over the music, which goes on beneath
-//! them. The potentiometer and a sound's volume set the duty cycle, from silent to half, squared
+//! timer, so Doom's divisors are its periods. Sounds play over the music's drums, the drums over
+//! its tones, which go on beneath them. The potentiometer and a sound's volume set the duty cycle, from silent to half, squared
 //! so that the tone gets quieter evenly.
 
 #![allow(unsafe_code)]
@@ -38,6 +38,12 @@ const LOUDEST: u8 = 120;
 /// The knob's travel per volume step, in mV.
 const STEP: u16 = potentiometer::MAX_VALUE / LEVELS as u16;
 
+/// A song's drums from this value on: kick, snare, hi-hat or cymbal, other.
+const DRUM: u8 = 128;
+
+/// Tones per drum, one per tick.
+const CLICKS: [&[u8]; 4] = [&[1, 3], &[70, 95], &[120], &[100]];
+
 /// Doom's divisor of the PC's timer per tone, 0 for silence.
 const DIVISORS: [u16; 128] = [
     0, 6818, 6628, 6449, 6279, 6087, 5906, 5736, 5575, 5423, 5279, 5120, 4971, 4830, 4697, 4554,
@@ -68,6 +74,8 @@ struct Speaker {
     queued: u8,
     /// The song's tone and its ticks left.
     note: [u8; 2],
+    /// The tones of the drum playing, from the next one on.
+    click: &'static [u8],
     tone: u8,
     /// The knob's level times the volume.
     loudness: u16,
@@ -92,10 +100,17 @@ impl Speaker {
     }
 
     fn song_tone(&mut self) -> u8 {
-        if self.note[1] == 0 && self.queued > 0 {
-            self.note = self.memory.pair(QUEUE_AT + usize::from(self.first));
+        let mut drummed = false;
+        while self.note[1] == 0 && self.queued > 0 {
+            let pair = self.memory.pair(QUEUE_AT + usize::from(self.first));
             self.first = ((usize::from(self.first) + 1) % QUEUE) as u8;
             self.queued -= 1;
+            if pair[0] < DRUM {
+                self.note = pair;
+            } else if !drummed {
+                self.click = CLICKS[usize::from(pair[0] - DRUM) % CLICKS.len()];
+                drummed = true;
+            }
         }
         if self.note[1] == 0 {
             return 0;
@@ -105,7 +120,11 @@ impl Speaker {
     }
 
     fn tick(&mut self) {
-        let song = self.song_tone();
+        let mut song = self.song_tone();
+        if let [first, rest @ ..] = self.click {
+            song = *first;
+            self.click = rest;
+        }
         let sound = &mut self.sound;
         let (tone, volume) = if sound.next < sound.count {
             sound.next += 1;
@@ -150,6 +169,7 @@ pub fn init(tim: TIM3, pin: PC9<Input<Floating>>, memory: Region<256>, rcc: &mut
         first: 0,
         queued: 0,
         note: [0; 2],
+        click: &[],
         tone: 0,
         loudness: 0,
     };
@@ -207,7 +227,7 @@ impl Music {
                 looping,
             };
         }
-        with_speaker(|speaker| (speaker.queued, speaker.note) = (0, [0; 2]));
+        with_speaker(|speaker| (speaker.queued, speaker.note, speaker.click) = (0, [0; 2], &[]));
         self.read_ahead(wads);
     }
 
