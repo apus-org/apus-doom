@@ -58,10 +58,10 @@ keyboard or gamepad. The board support comes from [apus-rs](https://github.com/a
 | Map | Hurt me plenty | Ultra-Violence |
 |-----|:---:|:---:|
 | E1M1 | ✓ | ✓ |
-| E1M2 | ✓ | – |
+| E1M2 | ✓ | ✓ |
 | E1M3 | ✓ | ✓ |
 | E1M4 | ✓ | ✓ |
-| E1M5 | – | – |
+| E1M5 | ✓ | – |
 | E1M6 | ✓ | – |
 | E1M7 | ✓ | ✓ |
 | E1M8 | ✓ | ✓ |
