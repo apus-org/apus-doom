@@ -8,11 +8,11 @@ use apus::bsp::display::{ApusDisplay, DISPLAY_WIDTH};
 use apus::hal::gpio::gpiof::PF10;
 use apus::hal::gpio::{Output, PushPull};
 use mipidsi::interface::Interface;
-use static_cell::ConstStaticCell;
 
 use crate::config::{
     SCREEN_HEIGHT, SCREEN_WIDTH, ST_HEIGHT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH,
 };
+use crate::packet::Region;
 
 const _: () = assert!(SCREEN_WIDTH <= DISPLAY_WIDTH as usize);
 
@@ -39,9 +39,7 @@ fn span(at: &[u16], i: usize) -> u32 {
 }
 
 /// RGB565 per palette index, as the panel takes it.
-type Colors = [[u8; 2]; 256];
-
-static COLORS: ConstStaticCell<Colors> = ConstStaticCell::new([[0; 2]; 256]);
+type Colors = Region<512>;
 
 #[derive(Clone, Copy)]
 enum Layer {
@@ -96,30 +94,26 @@ impl Layer {
 pub struct Screen {
     bus: DataBus,
     _reset: Option<PF10<Output<PushPull>>>,
-    colors: &'static mut Colors,
+    colors: Colors,
 }
 
 impl Screen {
-    /// Takes the display over from its driver, which has set it up.
-    ///
-    /// # Panics
-    ///
-    /// On a second call.
-    pub fn new(display: ApusDisplay) -> Self {
+    /// Takes the display over from its driver, which has set it up, with the palette in `colors`.
+    pub fn new(display: ApusDisplay, colors: Colors) -> Self {
         let (bus, _, reset) = display.release();
         Self {
             bus,
             _reset: reset,
-            colors: COLORS.take(),
+            colors,
         }
     }
 
     /// Sets the palette from color `first` on, from RGB triples.
     pub fn set_colors(&mut self, first: usize, rgb: &[u8]) {
         let (triples, _) = rgb.as_chunks::<3>();
-        for (color, &[r, g, b]) in self.colors[first..].iter_mut().zip(triples) {
-            *color = (u16::from(r >> 3) << 11 | u16::from(g >> 2) << 5 | u16::from(b >> 3))
-                .to_be_bytes();
+        for (i, &[r, g, b]) in (first..256).zip(triples) {
+            let color = u16::from(r >> 3) << 11 | u16::from(g >> 2) << 5 | u16::from(b >> 3);
+            self.colors.set_pair(i, color.to_be_bytes());
         }
     }
 
@@ -132,13 +126,13 @@ impl Screen {
             return;
         };
         self.start(Layer::Screen.window(&columns, &rows));
-        let colors = &*self.colors;
+        let colors = &self.colors;
         let first = (rows.start as i32 - y) as usize * width + (columns.start as i32 - x) as usize;
         for start in (first..).step_by(width).take(rows.len()) {
             let line = &pixels[start..start + columns.len()];
             let Ok(()) = self
                 .bus
-                .send_pixels(line.iter().map(|&index| colors[usize::from(index)]));
+                .send_pixels(line.iter().map(|&index| colors.pair(usize::from(index))));
         }
     }
 
@@ -156,7 +150,7 @@ impl Screen {
             let tall = u32::from(VIEW_Y[bottom] - VIEW_Y[top]);
             let Ok(()) = self
                 .bus
-                .send_repeated_pixel(self.colors[usize::from(run[0])], wide * tall);
+                .send_repeated_pixel(self.colors.pair(usize::from(run[0])), wide * tall);
             top = bottom;
         }
     }
@@ -168,7 +162,7 @@ impl Screen {
         };
         self.fill(
             Layer::View.window(&columns, &rows),
-            self.colors[usize::from(index)],
+            self.colors.pair(usize::from(index)),
         );
     }
 

@@ -18,6 +18,7 @@ use apus::hal::rcc::Rcc;
 use apus::hal::time::Hertz;
 use cortex_m::interrupt::Mutex;
 
+use crate::packet::Region;
 use crate::storage::wads::Wads;
 
 /// Tones per second.
@@ -28,6 +29,8 @@ const PIT: u32 = 1_193_182;
 const LONGEST: usize = 146;
 /// Song pairs read ahead.
 const QUEUE: usize = 32;
+/// The first pair of the song queue in the speaker's memory, after the tones of a sound.
+const QUEUE_AT: usize = LONGEST.div_ceil(2);
 /// Volume steps above silence.
 const LEVELS: u32 = 16;
 /// The engine's volume of a sound close by, and of the music.
@@ -51,7 +54,6 @@ static SPEAKER: Mutex<RefCell<Option<Speaker>>> = Mutex::new(RefCell::new(None))
 static LEVEL: AtomicU8 = AtomicU8::new(0);
 
 struct Sound {
-    tones: [u8; LONGEST],
     count: u8,
     next: u8,
     volume: u8,
@@ -60,8 +62,8 @@ struct Sound {
 struct Speaker {
     _channel: PwmChannels<TIM3, C4>,
     sound: Sound,
-    /// Song pairs of a tone and its ticks, from `first` on.
-    queue: [[u8; 2]; QUEUE],
+    /// The tones of the sound, then song pairs of a tone and its ticks, from `first` on.
+    memory: Region<256>,
     first: u8,
     queued: u8,
     /// The song's tone and its ticks left.
@@ -83,14 +85,15 @@ impl Speaker {
 
     fn push(&mut self, pairs: &[[u8; 2]]) {
         for &pair in pairs {
-            self.queue[(usize::from(self.first) + usize::from(self.queued)) % QUEUE] = pair;
+            let at = (usize::from(self.first) + usize::from(self.queued)) % QUEUE;
+            self.memory.set_pair(QUEUE_AT + at, pair);
             self.queued += 1;
         }
     }
 
     fn song_tone(&mut self) -> u8 {
         if self.note[1] == 0 && self.queued > 0 {
-            self.note = self.queue[usize::from(self.first)];
+            self.note = self.memory.pair(QUEUE_AT + usize::from(self.first));
             self.first = ((usize::from(self.first) + 1) % QUEUE) as u8;
             self.queued -= 1;
         }
@@ -106,7 +109,7 @@ impl Speaker {
         let sound = &mut self.sound;
         let (tone, volume) = if sound.next < sound.count {
             sound.next += 1;
-            (sound.tones[usize::from(sound.next - 1)], sound.volume)
+            (self.memory.byte(usize::from(sound.next - 1)), sound.volume)
         } else {
             (song, LOUDEST)
         };
@@ -131,20 +134,19 @@ impl Speaker {
     }
 }
 
-/// Takes TIM3 and the buzzer's pin; silent until `play`.
-pub fn init(tim: TIM3, pin: PC9<Input<Floating>>, rcc: &mut Rcc) {
+/// Takes TIM3, the buzzer's pin and `memory` for sounds and songs; silent until `play`.
+pub fn init(tim: TIM3, pin: PC9<Input<Floating>>, memory: Region<256>, rcc: &mut Rcc) {
     let pin = cortex_m::interrupt::free(|cs| pin.into_alternate_af0(cs));
     let clock = rcc.clocks.pclk().0;
     let channel = pwm::tim3(tim, pin, rcc, Hertz(PIT));
     let speaker = Speaker {
         _channel: channel,
         sound: Sound {
-            tones: [0; LONGEST],
             count: 0,
             next: 0,
             volume: 0,
         },
-        queue: [[0; 2]; QUEUE],
+        memory,
         first: 0,
         queued: 0,
         note: [0; 2],
@@ -168,14 +170,17 @@ pub fn play(wads: &mut Wads, at: usize, volume: u8) {
     let mut header = [0; 4];
     wads.fetch(at, &mut header);
     let count = usize::from(u16::from_le_bytes([header[2], header[3]])).min(LONGEST);
-    let mut sound = Sound {
-        tones: [0; LONGEST],
+    let mut tones = [0; LONGEST];
+    wads.fetch(at + header.len(), &mut tones[..count]);
+    let sound = Sound {
         count: count as u8,
         next: 0,
         volume: volume.min(LOUDEST),
     };
-    wads.fetch(at + header.len(), &mut sound.tones[..count]);
-    with_speaker(|speaker| speaker.sound = sound);
+    with_speaker(|speaker| {
+        speaker.memory.set_pairs(0, &tones[..count]);
+        speaker.sound = sound;
+    });
 }
 
 /// The song playing, read ahead into the speaker's queue.

@@ -4,12 +4,11 @@
 
 use core::ops::Range;
 
-use static_cell::ConstStaticCell;
-
 use crate::config::{
     SCREEN_HEIGHT, SCREEN_WIDTH, TEXTURE_SHIFT, VIEW_WINDOW_HEIGHT, VIEW_WINDOW_WIDTH,
 };
 use crate::engine::{self, Platform};
+use crate::packet::Region;
 use crate::storage::wads::Wads;
 
 const COLEXTRABITS: u32 = 7;
@@ -33,23 +32,19 @@ unsafe extern "C" {
 }
 
 /// Drawing state kept between calls.
-pub(crate) struct State {
+pub struct State {
     colormap: Colormap,
     fuzz: usize,
 }
 
-static COLORMAP: ConstStaticCell<[u8; 256]> = ConstStaticCell::new([0; 256]);
-
 impl State {
-    /// # Panics
-    ///
-    /// On a second call.
-    pub fn new() -> Self {
+    /// The light map goes into `colormap`.
+    pub fn new(colormap: Region<256>) -> Self {
         Self {
             colormap: Colormap {
                 at: 0,
                 filled: 0,
-                data: COLORMAP.take(),
+                data: colormap,
             },
             fuzz: 0,
         }
@@ -60,7 +55,7 @@ impl State {
 struct Colormap {
     at: usize,
     filled: u8,
-    data: &'static mut [u8; 256],
+    data: Region<256>,
 }
 
 impl Colormap {
@@ -76,10 +71,12 @@ impl Colormap {
         let chunk = index >> 5;
         if self.filled & (1 << chunk) == 0 {
             let start = usize::from(chunk) * 32;
-            wads.fetch(self.at + start, &mut self.data[start..start + 32]);
+            let mut entries = [0; 32];
+            wads.fetch(self.at + start, &mut entries);
+            self.data.set_pairs(start / 2, &entries);
             self.filled |= 1 << chunk;
         }
-        self.data[usize::from(index)]
+        self.data.byte(usize::from(index))
     }
 }
 

@@ -19,7 +19,7 @@ use crate::storage::wads::Wads;
 use crate::video::draw;
 use crate::video::screen::Screen;
 
-const ZONE_SIZE: usize = 6144;
+const ZONE_SIZE: usize = 7120;
 const TIC_RATE: u32 = 35;
 
 #[repr(C, align(8))]
@@ -84,8 +84,8 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Sets the game up on the WADs, drawing on `screen`, played with `controls`, its volume
-    /// set with `knob`, with tics from `syst` at `sysclk` Hz.
+    /// Sets the game up on the WADs, drawing on `screen` with `draw`, played with `controls`,
+    /// its volume set with `knob`, with tics from `syst` at `sysclk` Hz.
     ///
     /// # Panics
     ///
@@ -93,6 +93,7 @@ impl Engine {
     pub fn init(
         wads: Wads,
         screen: Screen,
+        draw: draw::State,
         controls: Controls,
         knob: sound::Knob,
         mut syst: SYST,
@@ -105,7 +106,7 @@ impl Engine {
             controls,
             knob,
             music: sound::Music::default(),
-            draw: draw::State::new(),
+            draw,
             palette: None,
         });
         *PLATFORM.0.borrow_mut() = Some(platform);

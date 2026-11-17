@@ -18,6 +18,7 @@ use crate::video::screen::Screen;
 
 pub mod controls;
 pub mod engine;
+pub mod packet;
 pub mod regression;
 pub mod sound;
 pub mod storage;
@@ -54,15 +55,21 @@ pub fn start(p: pac::Peripherals, core: cortex_m::Peripherals) -> Engine {
     let nor = nor::new(res.peripherals.free.spi2, pins, &mut res.rcc)
         .unwrap_or_else(|id| defmt::panic!("JEDEC ID {=[u8]:02x}", id));
     let wads = Wads::open(nor).unwrap_or_else(|error| defmt::panic!("WAD image: {}", error));
-    let mut screen = Screen::new(display::init(res.display, BusyDelay::new(sysclk)));
+    let packet = packet::take(res.peripherals.usb, res.usb);
+    let mut screen = Screen::new(
+        display::init(res.display, BusyDelay::new(sysclk)),
+        packet.palette,
+    );
     touch::draw_pad(&mut screen);
 
     let (spi, cs) = spi1::init(res.peripherals.spi1, res.spi1, SPI1_FREQUENCY, &mut res.rcc);
     let touch = Touch::new(spi, cs, res.touch);
     let keyboard = Keyboard::new(res.peripherals.usart3, res.usart3, &mut res.rcc);
     let controls = Controls::new(Buttons::new(res.buttons), touch, keyboard);
-    sound::init(res.peripherals.tim3, res.buzzer, &mut res.rcc);
+    sound::init(res.peripherals.tim3, res.buzzer, packet.sound, &mut res.rcc);
     let knob = sound::Knob::new(res.peripherals.adc, res.potentiometer, &mut res.rcc);
 
-    Engine::init(wads, screen, controls, knob, core.SYST, sysclk)
+    let draw = video::draw::State::new(packet.colormap);
+
+    Engine::init(wads, screen, draw, controls, knob, core.SYST, sysclk)
 }
