@@ -55,17 +55,17 @@ keyboard or gamepad. The board support comes from [apus-rs](https://github.com/a
 
 ## Status
 
-| Map | Hurt me plenty | Ultra-Violence |
-|-----|:---:|:---:|
-| E1M1 | ✓ | ✓ |
-| E1M2 | ✓ | ✓ |
-| E1M3 | ✓ | ✓ |
-| E1M4 | ✓ | ✓ |
-| E1M5 | ✓ | – |
-| E1M6 | ✓ | – |
-| E1M7 | ✓ | ✓ |
-| E1M8 | ✓ | ✓ |
-| E1M9 | – | – |
+| Map | I'm too young to die | Hey, not too rough | Hurt me plenty | Ultra-Violence | Nightmare! |
+|-----|:---:|:---:|:---:|:---:|:---:|
+| E1M1 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| E1M2 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| E1M3 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| E1M4 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| E1M5 | ✓ | ✓ | ✓ | – | – |
+| E1M6 | ✓ | ✓ | ✓ | ✓ | – |
+| E1M7 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| E1M8 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| E1M9 | ✓ | ✓ | – | – | – |
 
 - ✓: the level fits into the zone; – needs more and stops with an error
 - Long fights leave corpses and drops, which take zone too
