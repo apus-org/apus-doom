@@ -102,7 +102,7 @@ two WADs from it:
 ```bash
 git clone --recursive https://github.com/apus-org/apus-doom
 cd apus-doom
-uv run --project femto-doom/tools/femtowad femtowad wads doom1.wad wads
+uv run --project femto-doom/tools/femtowad femtowad wads doom1.wad wads --sprite-column-shift 0
 ```
 
 ### NOR flash

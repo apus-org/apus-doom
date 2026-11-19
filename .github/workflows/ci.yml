@@ -62,13 +62,13 @@ jobs:
           echo "$DOOM1_SHA256  $DOOM1_WAD" | sha256sum -c
       - name: Build the WADs
         working-directory: femto-doom/tools/femtowad
-        run: uv run femtowad wads "$DOOM1_WAD" "$RUNNER_TEMP/wads"
+        run: uv run femtowad wads "$DOOM1_WAD" "$RUNNER_TEMP/wads" --sprite-column-shift 0
       - run: cargo fmt -- --check
       - run: cargo clippy --release --locked -- -D warnings
       - name: Run
         run: |
           cargo run --release --locked -- "$RUNNER_TEMP/wads/GRAPHICS.WAD" "$RUNNER_TEMP/wads/MAPS.WAD" | tee out.txt
-          grep -q "^HASH cae04ec3$" out.txt
+          grep -q "^HASH e1a098f4$" out.txt
 
   tools:
     name: ${{ matrix.tool }}
