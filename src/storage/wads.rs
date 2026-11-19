@@ -100,7 +100,7 @@ impl Wads {
     pub fn fetch(&mut self, at: usize, buf: &mut [u8]) {
         let offset = at.wrapping_sub(BASE);
         if offset > self.end || buf.len() > self.end - offset {
-            defmt::panic!("W_Fetch of {=usize} bytes at {=usize:#x}", buf.len(), at);
+            outside(at, buf.len());
         }
         if buf.len() > BYPASS {
             read(&mut self.nor, offset, buf);
@@ -112,7 +112,12 @@ impl Wads {
             let within = offset % LINE;
             let n = (LINE - within).min(rest.len());
             let (head, tail) = rest.split_at_mut(n);
-            head.copy_from_slice(&self.line(offset / LINE)[within..within + n]);
+            let src = &self.line(offset / LINE)[within..within + n];
+            match head {
+                [a] => *a = src[0],
+                [a, b] => (*a, *b) = (src[0], src[1]),
+                _ => head.copy_from_slice(src),
+            }
             rest = tail;
             offset += n;
         }
@@ -124,18 +129,29 @@ impl Wads {
         let tag = number as u32 + 1;
         let way = match set.tags.iter().position(|&t| t == tag) {
             Some(way) => way,
-            None => {
-                let way = (0..WAYS).min_by_key(|&way| set.used[way]).unwrap_or(0);
-                let first = number * LINE;
-                let len = (self.end - first).min(LINE);
-                read(&mut self.nor, first, &mut set.data[way][..len]);
-                set.tags[way] = tag;
-                way
-            }
+            None => self.fill(number),
         };
+        let set = &mut self.sets[number % SETS];
         set.used[way] = self.clock;
         &set.data[way]
     }
+
+    #[inline(never)]
+    fn fill(&mut self, number: usize) -> usize {
+        let set = &mut self.sets[number % SETS];
+        let way = (0..WAYS).min_by_key(|&way| set.used[way]).unwrap_or(0);
+        let first = number * LINE;
+        let len = (self.end - first).min(LINE);
+        read(&mut self.nor, first, &mut set.data[way][..len]);
+        set.tags[way] = number as u32 + 1;
+        way
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn outside(at: usize, len: usize) -> ! {
+    defmt::panic!("W_Fetch of {=usize} bytes at {=usize:#x}", len, at);
 }
 
 fn read(nor: &mut Nor, offset: usize, buf: &mut [u8]) {
