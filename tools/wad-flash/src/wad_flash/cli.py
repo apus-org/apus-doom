@@ -1,7 +1,7 @@
 """Writes femto-doom's two WADs into the NOR flash through the nor-loader firmware, skipping sectors
 that already hold the right bytes.
 
-usage: wad-flash <GRAPHICS.WAD> <MAPS.WAD> [--port PORT]
+usage: wad-flash <GRAPHICS.WAD> <MAPS.WAD> [--port PORT | --image FILE]
 """
 
 import argparse
@@ -33,8 +33,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="wad-flash", description=__doc__.splitlines()[0])
     parser.add_argument("graphics", type=Path, help="GRAPHICS.WAD")
     parser.add_argument("maps", type=Path, help="MAPS.WAD")
-    parser.add_argument("--port", help="the VCOM serial port; found by its USB ID if left out")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--port", help="the VCOM serial port; found by its USB ID if left out")
+    target.add_argument("--image", type=Path, help="write the flash image to this file instead")
     args = parser.parse_args()
+    if args.image:
+        args.image.write_bytes(image.build(args.graphics.read_bytes(), args.maps.read_bytes()))
+        return
     try:
         load(args.graphics.read_bytes(), args.maps.read_bytes(), args.port or find_port())
     except LoaderError as error:
