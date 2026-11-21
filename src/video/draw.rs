@@ -17,13 +17,13 @@ const FRACBITS: u32 = 16;
 
 #[repr(C)]
 pub struct DrawColumnVars {
-    pub(crate) x: i16,
-    pub(crate) yl: i16,
-    pub(crate) yh: i16,
-    pub(crate) fracstep: u16,
-    pub(crate) texturemid: i32,
-    pub(crate) source: *const u8,
-    pub(crate) colormap: *const u8,
+    pub x: i16,
+    pub yl: i16,
+    pub yh: i16,
+    pub fracstep: u16,
+    pub texturemid: i32,
+    pub source: *const u8,
+    pub colormap: *const u8,
 }
 
 unsafe extern "C" {

@@ -147,13 +147,18 @@ pub fn cycles() -> u32 {
     }
 }
 
+/// Where the graphics WAD and the map WAD start, as the engine sees them.
+pub fn wad_addresses() -> (usize, usize) {
+    with(|p| p.wads.addresses())
+}
+
 /// The core clock in Hz.
 pub fn clock_hz() -> u32 {
     SYSCLK.load(Ordering::Relaxed)
 }
 
 /// Posts a key going down (`pressed`) or up to the engine.
-pub(crate) fn post_key(key: u8, pressed: bool) {
+pub fn post_key(key: u8, pressed: bool) {
     let kind = if pressed {
         EventKind::KeyDown
     } else {

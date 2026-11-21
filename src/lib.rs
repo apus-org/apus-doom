@@ -19,7 +19,6 @@ use crate::video::screen::Screen;
 pub mod controls;
 pub mod engine;
 pub mod packet;
-pub mod regression;
 pub mod sound;
 pub mod storage;
 pub mod video;

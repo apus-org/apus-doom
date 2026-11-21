@@ -16,6 +16,7 @@ Doom on the **APUS board**, a development board built around the STM32F072VBT6 (
 - [Setup](#setup)
 - [Controls](#controls)
 - [Where's All the Data?](#wheres-all-the-data)
+- [Tests](#tests)
 - [Project layout](#project-layout)
 - [License](#license)
 
@@ -163,17 +164,35 @@ changing state and the engine's working buffers.
 Left out of `doom1.wad`: the sampled sounds, the full music and the floor textures; floors and
 ceilings are drawn in one colour.
 
+## Tests
+
+The regression run plays a fixed script, one tic per step, and hashes every drawing call. The
+board and the host must give the same hash; CI runs the host.
+
+On the board, with the WADs in its NOR flash:
+
+```bash
+cargo test --release --test regression
+```
+
+On the host:
+
+```bash
+cd tests/regression/host
+cargo run --release -- ../../../wads/GRAPHICS.WAD ../../../wads/MAPS.WAD
+```
+
 ## Project layout
 
 | Path | Contents |
 |------|----------|
 | [src/](src/) | firmware: engine platform, display, NOR flash, controls, sound |
-| [src/bin/](src/bin/) | NOR loader and regression run |
+| [src/bin/](src/bin/) | NOR loader |
 | [femto-doom/](femto-doom/) | engine, submodule |
 | [femto-doom.toml](femto-doom.toml) | engine build options |
+| [tests/regression/](tests/regression/) | regression run: on the board, on the host, and their shared script and hash |
 | [tools/wad-flash/](tools/wad-flash/) | flash WADs onto NOR flash |
 | [tools/controls/](tools/controls/) | keyboard and gamepad over VCOM |
-| [tools/reference/](tools/reference/) | host reference for CI |
 | [docs/](docs/) | images |
 
 ## License

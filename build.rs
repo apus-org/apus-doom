@@ -3,7 +3,7 @@ use std::fmt::Write;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Platform functions the `regression` binary wraps.
+/// Platform functions the regression test wraps.
 const WRAPPED: &[&str] = &[
     "R_DrawColumnWall",
     "R_DrawColumnSprite",
@@ -71,7 +71,7 @@ fn main() {
     fs::write(out.join("config.rs"), config).unwrap();
 
     for name in WRAPPED {
-        println!("cargo:rustc-link-arg-bin=regression=--wrap={name}");
+        println!("cargo:rustc-link-arg-tests=--wrap={name}");
     }
 
     println!("cargo:rerun-if-changed=femto-doom/src");

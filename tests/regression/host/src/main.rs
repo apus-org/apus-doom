@@ -7,12 +7,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::{env, fs, ptr, slice};
 
-#[path = "../../../src/regression/hash.rs"]
-mod hash;
-#[path = "../../../src/regression/script.rs"]
-mod script;
-
-use hash::{Call, MAPS, START};
+use regression_spec::hash::{self, Call, MAPS, START};
+use regression_spec::script;
 
 const ZONE_SIZE: usize = 1 << 17;
 
@@ -84,7 +80,7 @@ fn addresses(wad: &[u8]) -> Range<usize> {
 fn main() {
     let args: Vec<String> = env::args().collect();
     let [_, graphics, maps] = args.as_slice() else {
-        eprintln!("usage: reference GRAPHICS.WAD MAPS.WAD");
+        eprintln!("usage: regression-host GRAPHICS.WAD MAPS.WAD");
         exit(2)
     };
     let (graphics, maps) = (load(graphics), load(maps));

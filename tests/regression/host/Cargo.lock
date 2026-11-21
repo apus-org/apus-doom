@@ -59,12 +59,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "reference"
+name = "regression-host"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "regression-spec",
  "toml",
 ]
+
+[[package]]
+name = "regression-spec"
+version = "0.1.0"
 
 [[package]]
 name = "serde_core"

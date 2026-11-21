@@ -4,12 +4,14 @@
 #![no_std]
 #![no_main]
 
+mod wrap;
+
 use apus::hal::pac;
 use apus_doom::engine;
-use apus_doom::regression::{self, script::PLAY, script::TICS};
 use cortex_m_rt::entry;
 use defmt_rtt as _;
 use panic_probe as _;
+use regression_spec::script::{PLAY, TICS};
 
 /// Histogram bins of a millisecond, in µs.
 const BIN: u32 = 1000;
@@ -62,17 +64,17 @@ fn main() -> ! {
     };
     for tic in 1..=TICS {
         let start = engine::cycles();
-        regression::step(&mut engine);
+        wrap::step(&mut engine);
         if tic >= PLAY {
             let cycles = u64::from(engine::cycles().wrapping_sub(start));
             times.add((cycles * 1_000_000 / hz) as u32);
         }
         if tic % 100 == 0 {
-            defmt::info!("tic {=u32} hash {=u32:08x}", tic, regression::hash());
+            defmt::info!("tic {=u32} hash {=u32:08x}", tic, wrap::hash());
         }
     }
 
-    defmt::info!("HASH {=u32:08x}", regression::hash());
+    defmt::info!("HASH {=u32:08x}", wrap::hash());
     defmt::info!(
         "{=u32} tics of play: mean {=u32} us, median {=u32} us, p99 {=u32} us, max {=u32} us",
         times.count,

@@ -16,8 +16,8 @@ fn options(path: &str) -> Vec<(String, Option<i64>)> {
 }
 
 fn main() {
-    let options = options("../../femto-doom.toml");
-    let engine = Path::new("../../femto-doom/src");
+    let options = options("../../../femto-doom.toml");
+    let engine = Path::new("../../../femto-doom/src");
     let mut sources: Vec<PathBuf> = fs::read_dir(engine)
         .expect("femto-doom/src missing: git submodule update --init")
         .map(|entry| entry.unwrap().path())
@@ -38,6 +38,6 @@ fn main() {
     }
     build.files(&sources).compile("femtodoom");
 
-    println!("cargo:rerun-if-changed=../../femto-doom/src");
-    println!("cargo:rerun-if-changed=../../femto-doom.toml");
+    println!("cargo:rerun-if-changed=../../../femto-doom/src");
+    println!("cargo:rerun-if-changed=../../../femto-doom.toml");
 }

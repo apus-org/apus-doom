@@ -1,0 +1,14 @@
+[package]
+name = "regression-host"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-or-later"
+description = "apus-doom regression run on the host, the reference for the board and Renode"
+publish = false
+
+[dependencies]
+regression-spec = { path = "../spec" }
+
+[build-dependencies]
+cc = "1"
+toml = "1"

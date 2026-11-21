@@ -1,16 +1,14 @@
-//! Regression run: the linker wraps the platform functions, so the engine takes one tic per
-//! step and its keys from `script`, and every drawing call goes into a hash.
+//! The linker wraps the platform functions, so the engine takes one tic per step and its keys
+//! from the script, and every drawing call goes into the hash.
 
 #![allow(unsafe_code, non_snake_case)]
 
-pub mod hash;
-pub mod script;
-
 use core::sync::atomic::{AtomicU32, Ordering};
 
-use crate::engine::{self, Engine};
-use crate::video::draw::DrawColumnVars;
-use hash::{Call, MAPS, START};
+use apus_doom::engine::{self, Engine};
+use apus_doom::video::draw::DrawColumnVars;
+use regression_spec::hash::{self, Call, MAPS, START};
+use regression_spec::script;
 
 static STEPS: AtomicU32 = AtomicU32::new(0);
 static HASH: AtomicU32 = AtomicU32::new(START);
@@ -32,8 +30,9 @@ fn record(call: Call, args: &[i32]) {
 }
 
 /// The engine's address `at` as an offset into its WAD, marked with `MAPS` in the map WAD.
+#[inline(never)]
 fn locate(at: *const u8) -> i32 {
-    let (graphics, maps) = engine::with(|p| p.wads.addresses());
+    let (graphics, maps) = engine::wad_addresses();
     let at = at.addr();
     let in_maps = if maps > graphics {
         at >= maps
