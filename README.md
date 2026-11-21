@@ -167,7 +167,7 @@ ceilings are drawn in one colour.
 ## Tests
 
 The regression run plays a fixed script, one tic per step, and hashes every drawing call. The
-board and the host must give the same hash; CI runs the host.
+board, the host and Renode must give the same hash; CI runs the host and Renode.
 
 On the board, with the WADs in its NOR flash:
 
@@ -182,6 +182,14 @@ cd tests/regression/host
 cargo run --release -- ../../../wads/GRAPHICS.WAD ../../../wads/MAPS.WAD
 ```
 
+In Renode, with [apus-renode](https://github.com/apus-org/apus-renode) next to this repository and
+the binary that `cargo test --release --test regression --no-run` names:
+
+```bash
+uv run --project tools/wad-flash wad-flash wads/GRAPHICS.WAD wads/MAPS.WAD --image target/nor.img
+renode-test tests/regression/renode/regression.robot --variable FIRMWARE:<binary> --variable HASH:<hash>
+```
+
 ## Project layout
 
 | Path | Contents |
@@ -190,7 +198,7 @@ cargo run --release -- ../../../wads/GRAPHICS.WAD ../../../wads/MAPS.WAD
 | [src/bin/](src/bin/) | NOR loader |
 | [femto-doom/](femto-doom/) | engine, submodule |
 | [femto-doom.toml](femto-doom.toml) | engine build options |
-| [tests/regression/](tests/regression/) | regression run: on the board, on the host, and their shared script and hash |
+| [tests/regression/](tests/regression/) | regression run: on the board, on the host, in Renode, and their shared script and hash |
 | [tools/wad-flash/](tools/wad-flash/) | flash WADs onto NOR flash |
 | [tools/controls/](tools/controls/) | keyboard and gamepad over VCOM |
 | [docs/](docs/) | images |

@@ -74,6 +74,7 @@ fn main() -> ! {
         }
     }
 
+    wrap::done();
     defmt::info!("HASH {=u32:08x}", wrap::hash());
     defmt::info!(
         "{=u32} tics of play: mean {=u32} us, median {=u32} us, p99 {=u32} us, max {=u32} us",

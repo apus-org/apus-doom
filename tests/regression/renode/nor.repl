@@ -1,0 +1,14 @@
+// W25Q128 on the Arduino header: SPI2, chip select on D10 (PB12); its memory sits at an unused
+// address only so that the image can be loaded into it
+
+norMemory: Memory.MappedMemory @ sysbus 0x90000000
+    size: 0x1000000
+
+nor: SPI.GenericSpiFlash @ spi2
+    underlyingMemory: norMemory
+    manufacturerId: 0xEF
+    memoryType: 0x40
+    capacityCode: 0x18
+
+gpioPortB:
+    12 -> nor@0

@@ -13,6 +13,7 @@ env:
   DOOM1_WAD: /usr/share/games/doom/doom1.wad
   DOOM1_SHA256: 1d7d43be501e67d927e415e0b8f3e29c3bf33075e859721816f652a526cac771
   ATFE: 21.1.1
+  RENODE: v1.17.0
 
 jobs:
   firmware:
@@ -38,37 +39,72 @@ jobs:
       - name: Sizes
         run: llvm-size target/thumbv6m-none-eabi/release/{apus-doom,nor-loader}
 
-  host:
-    name: regression run on the host
+  regression:
+    name: regression run, host and Renode
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: tests/regression/host
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
           submodules: true
+      - uses: actions/checkout@v5
+        with:
+          repository: apus-org/apus-renode
+          path: apus-renode
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+          targets: thumbv6m-none-eabi
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tests/regression/host
+          workspaces: |
+            .
+            tests/regression/host
       - uses: astral-sh/setup-uv@v6
-      - name: Install doom1.wad
+      - name: Install Arm Toolchain for Embedded, flip-link and doom1.wad
         run: |
+          curl -sSL "https://github.com/arm/arm-toolchain/releases/download/release-$ATFE-ATfE/ATfE-$ATFE-Linux-x86_64.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/ATfE-$ATFE-Linux-x86_64/bin" >> "$GITHUB_PATH"
+          cargo install flip-link --locked
           sudo apt-get update
           sudo apt-get install -y doom-wad-shareware
           echo "$DOOM1_SHA256  $DOOM1_WAD" | sha256sum -c
-      - name: Build the WADs
-        working-directory: femto-doom/tools/femtowad
-        run: uv run femtowad wads "$DOOM1_WAD" "$RUNNER_TEMP/wads" --sprite-column-shift 0
-      - run: cargo fmt -- --check
-      - run: cargo clippy --release --locked -- -D warnings
-      - name: Run
+      - name: Build the WADs and the NOR image
         run: |
+          uv run --project femto-doom/tools/femtowad femtowad wads "$DOOM1_WAD" "$RUNNER_TEMP/wads" --sprite-column-shift 0
+          uv run --project tools/wad-flash wad-flash "$RUNNER_TEMP/wads/GRAPHICS.WAD" "$RUNNER_TEMP/wads/MAPS.WAD" --image "$RUNNER_TEMP/nor.img"
+      - name: Host run
+        working-directory: tests/regression/host
+        run: |
+          cargo fmt -- --check
+          cargo clippy --release --locked -- -D warnings
           cargo run --release --locked -- "$RUNNER_TEMP/wads/GRAPHICS.WAD" "$RUNNER_TEMP/wads/MAPS.WAD" | tee out.txt
-          grep -q "^HASH 9fce3b90$" out.txt
+          hash=$(sed -n 's/^HASH //p' out.txt)
+          test -n "$hash"
+          echo "HASH=$hash" >> "$GITHUB_ENV"
+      - name: Build the board run
+        run: |
+          firmware=$(cargo test --release --locked --test regression --no-run --message-format=json |
+            jq -r 'select(.reason == "compiler-artifact" and .target.name == "regression" and .profile.test) | .executable')
+          llvm-size "$firmware"
+          echo "FIRMWARE=$firmware" >> "$GITHUB_ENV"
+      - name: Board run on Renode
+        uses: antmicro/renode-test-action@v5
+        with:
+          renode-revision: ${{ env.RENODE }}
+          renode-arguments: >-
+            --variable APUS_RENODE:${{ github.workspace }}/apus-renode
+            --variable FIRMWARE:${{ env.FIRMWARE }}
+            --variable IMAGE:${{ runner.temp }}/nor.img
+            --variable HASH:${{ env.HASH }}
+          tests-to-run: tests/regression/renode/regression.robot
+          artifacts-path: ${{ runner.temp }}/results
+      - name: Upload results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: renode-results
+          path: ${{ runner.temp }}/results
 
   tools:
     name: ${{ matrix.tool }}

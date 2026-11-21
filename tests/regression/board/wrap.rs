@@ -3,15 +3,19 @@
 
 #![allow(unsafe_code, non_snake_case)]
 
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use apus_doom::engine::{self, Engine};
 use apus_doom::video::draw::DrawColumnVars;
 use regression_spec::hash::{self, Call, MAPS, START};
 use regression_spec::script;
 
+#[unsafe(export_name = "REGRESSION_STEPS")]
 static STEPS: AtomicU32 = AtomicU32::new(0);
+#[unsafe(export_name = "REGRESSION_HASH")]
 static HASH: AtomicU32 = AtomicU32::new(START);
+#[unsafe(export_name = "REGRESSION_DONE")]
+static DONE: AtomicBool = AtomicBool::new(false);
 
 /// Runs one tic and draws it.
 pub fn step(engine: &mut Engine) {
@@ -22,6 +26,11 @@ pub fn step(engine: &mut Engine) {
 /// The hash of the drawing calls so far.
 pub fn hash() -> u32 {
     HASH.load(Ordering::Relaxed)
+}
+
+/// Marks the run as finished, for a simulator to read.
+pub fn done() {
+    DONE.store(true, Ordering::Relaxed);
 }
 
 fn record(call: Call, args: &[i32]) {
