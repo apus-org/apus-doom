@@ -67,7 +67,7 @@ the `wad-flash` tool writes the game data into the NOR flash, and the `controls`
 | E1M2 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | E1M3 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | E1M4 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| E1M5 | ✓ | ✓ | ✓ | – | – |
+| E1M5 | ✓ | ✓ | ✓ | ✓ | – |
 | E1M6 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | E1M7 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | E1M8 | ✓ | ✓ | ✓ | ✓ | ✓ |

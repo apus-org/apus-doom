@@ -19,7 +19,7 @@ use crate::storage::wads::Wads;
 use crate::video::draw;
 use crate::video::screen::Screen;
 
-const ZONE_SIZE: usize = 7632;
+const ZONE_SIZE: usize = 8128;
 const TIC_RATE: u32 = 35;
 
 #[repr(C, align(8))]

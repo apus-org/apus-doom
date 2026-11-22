@@ -14,10 +14,9 @@ const CRC: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 pub const BASE: usize = 0x6000_0000;
 
 const LINE: usize = 32;
-const WAYS: usize = 4;
-const SETS: usize = 4;
+const LINES: usize = 4;
 /// Longer reads go to the NOR directly, leaving the cache alone.
-const BYPASS: usize = WAYS * LINE;
+const BYPASS: usize = LINE;
 
 #[derive(Clone, Copy, defmt::Format)]
 pub enum Error {
@@ -27,31 +26,27 @@ pub enum Error {
     Damaged,
 }
 
-struct Set {
-    /// Line number + 1 per way, 0 for none.
-    tags: [u32; WAYS],
-    /// When each way was last used, 0 for never.
-    used: [u32; WAYS],
-    data: [[u8; LINE]; WAYS],
+struct Line {
+    /// Line number + 1, 0 for none.
+    tag: u32,
+    data: [u8; LINE],
 }
 
-impl Set {
+impl Line {
     const EMPTY: Self = Self {
-        tags: [0; WAYS],
-        used: [0; WAYS],
-        data: [[0; LINE]; WAYS],
+        tag: 0,
+        data: [0; LINE],
     };
 }
 
-static CACHE: ConstStaticCell<[Set; SETS]> = ConstStaticCell::new([Set::EMPTY; SETS]);
+static CACHE: ConstStaticCell<[Line; LINES]> = ConstStaticCell::new([Line::EMPTY; LINES]);
 
 pub struct Wads {
     nor: Nor,
     graphics: usize,
     maps: usize,
     end: usize,
-    clock: u32,
-    sets: &'static mut [Set; SETS],
+    lines: &'static mut [Line; LINES],
 }
 
 impl Wads {
@@ -82,8 +77,7 @@ impl Wads {
             graphics: BASE + word(8),
             maps: BASE + word(20),
             end,
-            clock: 0,
-            sets: CACHE.take(),
+            lines: CACHE.take(),
         })
     }
 
@@ -124,27 +118,19 @@ impl Wads {
     }
 
     fn line(&mut self, number: usize) -> &[u8; LINE] {
-        self.clock = self.clock.wrapping_add(1);
-        let set = &mut self.sets[number % SETS];
-        let tag = number as u32 + 1;
-        let way = match set.tags.iter().position(|&t| t == tag) {
-            Some(way) => way,
-            None => self.fill(number),
-        };
-        let set = &mut self.sets[number % SETS];
-        set.used[way] = self.clock;
-        &set.data[way]
+        if self.lines[number % LINES].tag != number as u32 + 1 {
+            self.fill(number);
+        }
+        &self.lines[number % LINES].data
     }
 
     #[inline(never)]
-    fn fill(&mut self, number: usize) -> usize {
-        let set = &mut self.sets[number % SETS];
-        let way = (0..WAYS).min_by_key(|&way| set.used[way]).unwrap_or(0);
+    fn fill(&mut self, number: usize) {
+        let line = &mut self.lines[number % LINES];
         let first = number * LINE;
         let len = (self.end - first).min(LINE);
-        read(&mut self.nor, first, &mut set.data[way][..len]);
-        set.tags[way] = number as u32 + 1;
-        way
+        read(&mut self.nor, first, &mut line.data[..len]);
+        line.tag = number as u32 + 1;
     }
 }
 
