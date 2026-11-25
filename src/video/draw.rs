@@ -9,7 +9,7 @@ use crate::config::{
 };
 use crate::engine::{self, Platform};
 use crate::packet::Region;
-use crate::storage::wads::Wads;
+use crate::storage::wad::Wad;
 
 const COLEXTRABITS: u32 = 7;
 const COLBITS: usize = 9;
@@ -67,12 +67,12 @@ impl Colormap {
     }
 
     #[inline]
-    fn get(&mut self, wads: &mut Wads, index: u8) -> u8 {
+    fn get(&mut self, wad: &mut Wad, index: u8) -> u8 {
         let chunk = index >> 5;
         if self.filled & (1 << chunk) == 0 {
             let start = usize::from(chunk) * 32;
             let mut entries = [0; 32];
-            wads.fetch(self.at + start, &mut entries);
+            wad.fetch(self.at + start, &mut entries);
             self.data.set_pairs(start / 2, &entries);
             self.filled |= 1 << chunk;
         }
@@ -84,7 +84,7 @@ type Texels = [u8; 128];
 
 /// Fetches the texels from the first to the last sample of a column, indexed like the column.
 fn texels(
-    wads: &mut Wads,
+    wad: &mut Wad,
     tex: &mut Texels,
     source: usize,
     first: u16,
@@ -98,7 +98,7 @@ fn texels(
         Ok(last) => (usize::from(first) >> bits, usize::from(last) >> bits),
         Err(_) => (0, usize::from(u16::MAX) >> bits),
     };
-    wads.fetch(source + lo, &mut tex[lo..=hi]);
+    wad.fetch(source + lo, &mut tex[lo..=hi]);
     lo..hi + 1
 }
 
@@ -125,7 +125,7 @@ fn draw_column(p: &mut Platform, d: &DrawColumnVars, shift: usize) {
     let mut frac = first_frac(d);
     let mut tex = [0; 128];
     let range = texels(
-        &mut p.wads,
+        &mut p.wad,
         &mut tex,
         d.source.addr(),
         frac,
@@ -138,7 +138,7 @@ fn draw_column(p: &mut Platform, d: &DrawColumnVars, shift: usize) {
     let mut column = [0; VIEW_WINDOW_HEIGHT];
     if range.len() <= count {
         for t in &mut tex[range] {
-            *t = map.get(&mut p.wads, *t);
+            *t = map.get(&mut p.wad, *t);
         }
         for pixel in &mut column[..count] {
             *pixel = texel(&tex, frac, shift);
@@ -146,7 +146,7 @@ fn draw_column(p: &mut Platform, d: &DrawColumnVars, shift: usize) {
         }
     } else {
         for pixel in &mut column[..count] {
-            *pixel = map.get(&mut p.wads, texel(&tex, frac, shift));
+            *pixel = map.get(&mut p.wad, texel(&tex, frac, shift));
             frac = frac.wrapping_add(d.fracstep);
         }
     }
@@ -202,7 +202,7 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
             first_frac(d).wrapping_add(((yl - i32::from(d.yl)) * i32::from(d.fracstep)) as u16);
         let mut tex = [0; 128];
         texels(
-            &mut p.wads,
+            &mut p.wad,
             &mut tex,
             d.source.addr(),
             first,
@@ -219,7 +219,7 @@ extern "C" fn R_DrawFuzzColumn(dcvars: *const DrawColumnVars) {
                 if len == 0 {
                     start = y;
                 }
-                run[len] = p.draw.colormap.get(&mut p.wads, texel(&tex, frac, 0));
+                run[len] = p.draw.colormap.get(&mut p.wad, texel(&tex, frac, 0));
                 len += 1;
             } else if len > 0 {
                 p.screen.draw_view(d.x.into(), start, &run[..len]);
@@ -277,9 +277,9 @@ struct Patch {
 }
 
 impl Patch {
-    fn new(wads: &mut Wads, at: usize) -> Self {
+    fn new(wad: &mut Wad, at: usize) -> Self {
         let mut raw = [0; 8];
-        wads.fetch(at, &mut raw);
+        wad.fetch(at, &mut raw);
         let field = |i: usize| i16::from_le_bytes([raw[i], raw[i + 1]]);
         Self {
             at,
@@ -291,31 +291,31 @@ impl Patch {
     }
 
     /// The first post of column `column`.
-    fn column(&self, wads: &mut Wads, column: usize) -> usize {
+    fn column(&self, wad: &mut Wad, column: usize) -> usize {
         let mut offset = [0; 2];
-        wads.fetch(self.at + 8 + 4 * column, &mut offset);
+        wad.fetch(self.at + 8 + 4 * column, &mut offset);
         self.at + usize::from(u16::from_le_bytes(offset))
     }
 }
 
 /// A post's top row and length, or `None` at the column's end.
-fn post(wads: &mut Wads, at: usize) -> Option<(i32, usize)> {
+fn post(wad: &mut Wad, at: usize) -> Option<(i32, usize)> {
     let mut head = [0; 2];
-    wads.fetch(at, &mut head);
+    wad.fetch(at, &mut head);
     (head[0] != 0xff).then_some((head[0].into(), head[1].into()))
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn V_DrawPatchNotScaled(x: i16, y: i16, patch: *const u8) {
     engine::with(|p| {
-        let patch = Patch::new(&mut p.wads, patch.addr());
+        let patch = Patch::new(&mut p.wad, patch.addr());
         let x = i32::from(x) - i32::from(patch.left);
         let y = i32::from(y) - i32::from(patch.top);
         let mut pixels = [0; 256];
         for column in 0..patch.width.max(0) as usize {
-            let mut at = patch.column(&mut p.wads, column);
-            while let Some((top, len)) = post(&mut p.wads, at) {
-                p.wads.fetch(at + 3, &mut pixels[..len]);
+            let mut at = patch.column(&mut p.wad, column);
+            while let Some((top, len)) = post(&mut p.wad, at) {
+                p.wad.fetch(at + 3, &mut pixels[..len]);
                 p.screen
                     .draw_screen(x + column as i32, y + top, 1, &pixels[..len]);
                 at += len + 4;
@@ -336,7 +336,7 @@ const DYI: u16 = (((VGA_H << FRACBITS) / H) >> 8) as u16;
 #[unsafe(no_mangle)]
 extern "C" fn V_DrawPatchScaled(x: i16, y: i16, patch: *const u8) {
     engine::with(|p| {
-        let patch = Patch::new(&mut p.wads, patch.addr());
+        let patch = Patch::new(&mut p.wad, patch.addr());
         let x = i32::from(x) - i32::from(patch.left);
         let y = i32::from(y) - i32::from(patch.top);
         let left = (x * DX) >> FRACBITS;
@@ -355,8 +355,8 @@ extern "C" fn V_DrawPatchScaled(x: i16, y: i16, patch: *const u8) {
             if dc_x >= W {
                 break;
             }
-            let mut at = patch.column(&mut p.wads, usize::from(source >> 8));
-            while let Some((top, len)) = post(&mut p.wads, at) {
+            let mut at = patch.column(&mut p.wad, usize::from(source >> 8));
+            while let Some((top, len)) = post(&mut p.wad, at) {
                 let yl = ((y + top) * DY) >> FRACBITS;
                 if yl >= H || yl > bottom {
                     break;
@@ -365,7 +365,7 @@ extern "C" fn V_DrawPatchScaled(x: i16, y: i16, patch: *const u8) {
                 let count = (yh - yl).clamp(0, H) as usize;
                 let reach = ((count.saturating_sub(1) * usize::from(DYI)) >> 8) + 1;
                 let source = &mut pixels[..len.max(reach).min(256)];
-                p.wads.fetch(at + 3, source);
+                p.wad.fetch(at + 3, source);
                 let mut step: u16 = 0;
                 for pixel in &mut column[..count] {
                     *pixel = source[usize::from(step >> 8)];
@@ -384,7 +384,7 @@ extern "C" fn V_DrawBackground(tile: *const u8) {
         let mut source = [0; 64];
         let mut row = [0; SCREEN_WIDTH];
         for y in 0..SCREEN_HEIGHT {
-            p.wads.fetch(tile.addr() + (y % 64) * 64, &mut source);
+            p.wad.fetch(tile.addr() + (y % 64) * 64, &mut source);
             for chunk in row.chunks_mut(64) {
                 chunk.copy_from_slice(&source[..chunk.len()]);
             }
@@ -402,7 +402,7 @@ extern "C" fn V_DrawRaw(offset: u32, pixels: *const u8, length: u32) {
         while at < end {
             let x = at % SCREEN_WIDTH;
             let n = (SCREEN_WIDTH - x).min(end - at);
-            p.wads.fetch(source, &mut row[..n]);
+            p.wad.fetch(source, &mut row[..n]);
             p.screen
                 .draw_screen(x as i32, (at / SCREEN_WIDTH) as i32, n, &row[..n]);
             source += n;
@@ -417,7 +417,7 @@ extern "C" fn V_DrawRawRect(pixels: *const u8, x: i16, y: i16, w: i16, h: i16) {
         let mut row = [0; SCREEN_WIDTH];
         let w = (w.max(0) as usize).min(SCREEN_WIDTH);
         for dy in 0..h.max(0) as usize {
-            p.wads
+            p.wad
                 .fetch(pixels.addr() + dy * SCREEN_WIDTH, &mut row[..w]);
             p.screen
                 .draw_screen(x.into(), i32::from(y) + dy as i32, w, &row[..w]);

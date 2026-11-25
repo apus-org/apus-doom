@@ -13,7 +13,7 @@ use crate::controls::keyboard::Keyboard;
 use crate::controls::touch::{self, Touch};
 use crate::engine::Engine;
 use crate::storage::nor;
-use crate::storage::wads::Wads;
+use crate::storage::wad::Wad;
 use crate::video::screen::Screen;
 
 pub mod controls;
@@ -53,7 +53,7 @@ pub fn start(p: pac::Peripherals, core: cortex_m::Peripherals) -> Engine {
     };
     let nor = nor::new(res.peripherals.free.spi2, pins, &mut res.rcc)
         .unwrap_or_else(|id| defmt::panic!("JEDEC ID {=[u8]:02x}", id));
-    let wads = Wads::open(nor).unwrap_or_else(|error| defmt::panic!("WAD image: {}", error));
+    let wad = Wad::open(nor).unwrap_or_else(|error| defmt::panic!("WAD image: {}", error));
     let packet = packet::take(res.peripherals.usb, res.usb);
     let mut screen = Screen::new(
         display::init(res.display, BusyDelay::new(sysclk)),
@@ -70,5 +70,5 @@ pub fn start(p: pac::Peripherals, core: cortex_m::Peripherals) -> Engine {
 
     let draw = video::draw::State::new(packet.colormap);
 
-    Engine::init(wads, screen, draw, controls, knob, core.SYST, sysclk)
+    Engine::init(wad, screen, draw, controls, knob, core.SYST, sysclk)
 }

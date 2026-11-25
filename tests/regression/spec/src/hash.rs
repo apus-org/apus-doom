@@ -1,8 +1,5 @@
 //! Hash of the engine's drawing calls.
 
-/// Marks an offset into the map WAD; other offsets are into the graphics WAD.
-pub const MAPS: u32 = 1 << 31;
-
 /// The hash before the first call.
 pub const START: u32 = 0x811c_9dc5;
 

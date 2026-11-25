@@ -15,7 +15,7 @@ use static_cell::{ConstStaticCell, StaticCell};
 
 use crate::controls::Controls;
 use crate::sound;
-use crate::storage::wads::Wads;
+use crate::storage::wad::Wad;
 use crate::video::draw;
 use crate::video::screen::Screen;
 
@@ -32,7 +32,7 @@ static SYSCLK: AtomicU32 = AtomicU32::new(0);
 
 /// Shared by the platform functions.
 pub(crate) struct Platform {
-    pub wads: Wads,
+    pub wad: Wad,
     pub screen: Screen,
     controls: Controls,
     knob: sound::Knob,
@@ -60,7 +60,7 @@ pub(crate) fn with<R>(f: impl FnOnce(&mut Platform) -> R) -> R {
 }
 
 unsafe extern "C" {
-    fn W_SetWads(iwad: *const u8, maps: *const u8);
+    fn W_SetWad(wad: *const u8);
     fn D_DoomInit(argc: c_int, argv: *const *const c_char);
     fn D_DoomStep();
     fn D_PostEvent(event: *const Event);
@@ -84,14 +84,14 @@ pub struct Engine {
 }
 
 impl Engine {
-    /// Sets the game up on the WADs, drawing on `screen` with `draw`, played with `controls`,
+    /// Sets the game up on the WAD, drawing on `screen` with `draw`, played with `controls`,
     /// its volume set with `knob`, with tics from `syst` at `sysclk` Hz.
     ///
     /// # Panics
     ///
     /// On a second call.
     pub fn init(
-        wads: Wads,
+        wad: Wad,
         screen: Screen,
         draw: draw::State,
         controls: Controls,
@@ -99,9 +99,9 @@ impl Engine {
         mut syst: SYST,
         sysclk: u32,
     ) -> Self {
-        let (graphics, maps) = wads.addresses();
+        let address = wad.address();
         let platform = PLATFORM_CELL.init(Platform {
-            wads,
+            wad,
             screen,
             controls,
             knob,
@@ -116,12 +116,9 @@ impl Engine {
         syst.clear_current();
         syst.enable_interrupt();
         syst.enable_counter();
-        // SAFETY: the addresses are inside the image, which `W_Fetch` reads.
+        // SAFETY: the address is inside the image, which `W_Fetch` reads.
         unsafe {
-            W_SetWads(
-                ptr::without_provenance(graphics),
-                ptr::without_provenance(maps),
-            );
+            W_SetWad(ptr::without_provenance(address));
             D_DoomInit(0, ptr::null());
         }
         Self { _private: () }
@@ -147,9 +144,9 @@ pub fn cycles() -> u32 {
     }
 }
 
-/// Where the graphics WAD and the map WAD start, as the engine sees them.
-pub fn wad_addresses() -> (usize, usize) {
-    with(|p| p.wads.addresses())
+/// Where the WAD starts, as the engine sees it.
+pub fn wad_address() -> usize {
+    with(|p| p.wad.address())
 }
 
 /// The core clock in Hz.
@@ -179,7 +176,7 @@ impl Platform {
         };
         let mut rgb = [0; 48];
         for first in (0..256).step_by(rgb.len() / 3) {
-            self.wads.fetch(palette + 3 * first, &mut rgb);
+            self.wad.fetch(palette + 3 * first, &mut rgb);
             self.screen.set_colors(first, &rgb);
         }
     }
@@ -232,7 +229,7 @@ extern "C" fn I_ZoneBase(size: *mut u32) -> *mut u8 {
 extern "C" fn W_Fetch(src: *const u8, dst: *mut u8, len: u16) {
     // SAFETY: the engine passes a buffer of its own of at least `len` bytes.
     let dst = unsafe { slice::from_raw_parts_mut(dst, len.into()) };
-    with(|p| p.wads.fetch(src.addr(), dst));
+    with(|p| p.wad.fetch(src.addr(), dst));
 }
 
 #[unsafe(no_mangle)]
@@ -255,13 +252,13 @@ extern "C" fn I_StartTic() {
 
 #[unsafe(no_mangle)]
 extern "C" fn DMX_PlaySound(sound: *const u8, volume: u8) {
-    with(|p| sound::play(&mut p.wads, sound.addr(), volume));
+    with(|p| sound::play(&mut p.wad, sound.addr(), volume));
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn DMX_PlaySong(song: *const u8, looping: c_int) {
     let song = (!song.is_null()).then(|| song.addr());
-    with(|p| p.music.play(&mut p.wads, song, looping != 0));
+    with(|p| p.music.play(&mut p.wad, song, looping != 0));
 }
 
 #[unsafe(no_mangle)]
@@ -271,7 +268,7 @@ extern "C" fn I_SetPalette(palette: *const u8) {
 
 #[unsafe(no_mangle)]
 extern "C" fn I_FinishUpdate() {
-    with(|p| p.music.read_ahead(&mut p.wads));
+    with(|p| p.music.read_ahead(&mut p.wad));
 }
 
 #[unsafe(no_mangle)]

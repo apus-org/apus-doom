@@ -69,16 +69,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y doom-wad-shareware
           echo "$DOOM1_SHA256  $DOOM1_WAD" | sha256sum -c
-      - name: Build the WADs and the NOR image
+      - name: Build the WAD and the NOR image
         run: |
-          uv run --project femto-doom/tools/femtowad femtowad wads "$DOOM1_WAD" "$RUNNER_TEMP/wads" --sprite-column-shift 0
-          uv run --project tools/wad-flash wad-flash "$RUNNER_TEMP/wads/GRAPHICS.WAD" "$RUNNER_TEMP/wads/MAPS.WAD" --image "$RUNNER_TEMP/nor.img"
+          uv run --project femto-doom/tools/femtowad femtowad wad "$DOOM1_WAD" "$RUNNER_TEMP/femto.wad" --sprite-column-shift 0
+          uv run --project tools/wad-flash wad-flash "$RUNNER_TEMP/femto.wad" --image "$RUNNER_TEMP/nor.img"
       - name: Host run
         working-directory: tests/regression/host
         run: |
           cargo fmt -- --check
           cargo clippy --release --locked -- -D warnings
-          cargo run --release --locked -- "$RUNNER_TEMP/wads/GRAPHICS.WAD" "$RUNNER_TEMP/wads/MAPS.WAD" | tee out.txt
+          cargo run --release --locked -- "$RUNNER_TEMP/femto.wad" | tee out.txt
           hash=$(sed -n 's/^HASH //p' out.txt)
           test -n "$hash"
           echo "HASH=$hash" >> "$GITHUB_ENV"

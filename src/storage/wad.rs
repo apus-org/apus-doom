@@ -1,4 +1,4 @@
-//! The two WADs in the NOR flash, read through a line cache.
+//! The WAD in the NOR flash, read through a line cache.
 
 use crc::{CRC_32_ISO_HDLC, Crc};
 use static_cell::ConstStaticCell;
@@ -6,8 +6,8 @@ use static_cell::ConstStaticCell;
 use crate::storage::nor::Nor;
 
 const MAGIC: &[u8; 4] = b"WADS";
-const VERSION: u32 = 1;
-const HEADER: usize = 32;
+const VERSION: u32 = 2;
+const HEADER: usize = 20;
 const CRC: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 
 /// Where the engine sees the NOR.
@@ -22,7 +22,7 @@ const BYPASS: usize = LINE;
 pub enum Error {
     /// No image in the NOR.
     Missing,
-    /// The image's WADs do not match their CRCs.
+    /// The image's WAD does not match its CRC.
     Damaged,
 }
 
@@ -41,16 +41,15 @@ impl Line {
 
 static CACHE: ConstStaticCell<[Line; LINES]> = ConstStaticCell::new([Line::EMPTY; LINES]);
 
-pub struct Wads {
+pub struct Wad {
     nor: Nor,
-    graphics: usize,
-    maps: usize,
+    start: usize,
     end: usize,
     lines: &'static mut [Line; LINES],
 }
 
-impl Wads {
-    /// Finds the image and checks both WADs against their CRCs.
+impl Wad {
+    /// Finds the image and checks the WAD against its CRC.
     ///
     /// # Panics
     ///
@@ -64,26 +63,21 @@ impl Wads {
         if &header[..4] != MAGIC || word(4) != VERSION as usize {
             return Err(Error::Missing);
         }
-        let mut end = 0;
-        for at in [8, 20] {
-            let (offset, len, crc) = (word(at), word(at + 4), word(at + 8));
-            if !offset.is_multiple_of(4) || checksum(&mut nor, offset, len) != crc as u32 {
-                return Err(Error::Damaged);
-            }
-            end = end.max(offset + len);
+        let (offset, len, crc) = (word(8), word(12), word(16));
+        if !offset.is_multiple_of(4) || checksum(&mut nor, offset, len) != crc as u32 {
+            return Err(Error::Damaged);
         }
         Ok(Self {
             nor,
-            graphics: BASE + word(8),
-            maps: BASE + word(20),
-            end,
+            start: BASE + offset,
+            end: offset + len,
             lines: CACHE.take(),
         })
     }
 
-    /// The engine's addresses of the graphics WAD and the map WAD.
-    pub fn addresses(&self) -> (usize, usize) {
-        (self.graphics, self.maps)
+    /// The engine's address of the WAD.
+    pub fn address(&self) -> usize {
+        self.start
     }
 
     /// Fills `buf` from the engine's address `at`.

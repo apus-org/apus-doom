@@ -119,25 +119,25 @@ cd apus-doom
 
 The game data comes from Doom's shareware `doom1.wad`.
 [femtowad](https://github.com/jj-libre/femto-doom/tree/main/tools/femtowad) builds femto-doom's
-two WADs from it:
+WAD from it:
 
 ```bash
-uv run --project femto-doom/tools/femtowad femtowad wads doom1.wad wads --sprite-column-shift 0
+uv run --project femto-doom/tools/femtowad femtowad wad doom1.wad wads/femto.wad --sprite-column-shift 0
 ```
 
 ### NOR flash
 
-The loader firmware receives both WADs over VCOM and writes them to the NOR flash, in about a
+The loader firmware receives the WAD over VCOM and writes it to the NOR flash, in about a
 minute. Start the loader:
 
 ```bash
 cargo run --release --bin nor-loader
 ```
 
-Then send the WADs from a second terminal:
+Then send the WAD from a second terminal:
 
 ```bash
-uv run --project tools/wad-flash wad-flash wads/GRAPHICS.WAD wads/MAPS.WAD
+uv run --project tools/wad-flash wad-flash wads/femto.wad
 ```
 
 ### Play
@@ -177,8 +177,7 @@ changing state and the engine's working buffers.
 |--------|----------|
 | Flash | code of femto-doom, apus-doom and apus-rs; the engine's tables |
 | RAM | zone with the level's changing state; the engine's working buffers; NOR cache; stack |
-| NOR flash | GRAPHICS.WAD: sprites, wall textures, screens and menus, palettes, sounds and music |
-| | MAPS.WAD: the nine maps |
+| NOR flash | femto.wad: the nine maps, sprites, wall textures, screens and menus, palettes, sounds and music |
 
 ## Tests
 
@@ -186,7 +185,7 @@ The regression run starts a new game on E1M1, plays a fixed input script and has
 call. The board, the host and Renode must give the same hash; CI runs the host and
 Renode.
 
-On the board, with the WADs in its NOR flash:
+On the board, with the WAD in its NOR flash:
 
 ```bash
 cargo test --release --test regression
@@ -196,7 +195,7 @@ On the host:
 
 ```bash
 cd tests/regression/host
-cargo run --release -- ../../../wads/GRAPHICS.WAD ../../../wads/MAPS.WAD
+cargo run --release -- ../../../wads/femto.wad
 ```
 
 ## Project layout
@@ -208,7 +207,7 @@ cargo run --release -- ../../../wads/GRAPHICS.WAD ../../../wads/MAPS.WAD
 | [femto-doom/](femto-doom/) | engine, submodule |
 | [femto-doom.toml](femto-doom.toml) | engine build options |
 | [tests/regression/](tests/regression/) | regression run: on the board, on the host and in Renode |
-| [tools/wad-flash/](tools/wad-flash/) | flash WADs onto NOR flash |
+| [tools/wad-flash/](tools/wad-flash/) | flash the WAD onto NOR flash |
 | [tools/controls/](tools/controls/) | keyboard and gamepad over VCOM |
 | [docs/](docs/) | images |
 

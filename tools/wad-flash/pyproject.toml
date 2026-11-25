@@ -1,7 +1,7 @@
 [project]
 name = "wad-flash"
 version = "0.1.0"
-description = "Writes femto-doom's WADs into the APUS board's NOR flash through the nor-loader firmware"
+description = "Writes femto-doom's WAD into the APUS board's NOR flash through the nor-loader firmware"
 requires-python = ">=3.12"
 license = "GPL-2.0-or-later"
 authors = [{ name = "Jakob Jungreuthmayer" }]

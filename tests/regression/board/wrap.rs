@@ -7,7 +7,7 @@ use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use apus_doom::engine::{self, Engine};
 use apus_doom::video::draw::DrawColumnVars;
-use regression_spec::hash::{self, Call, MAPS, START};
+use regression_spec::hash::{self, Call, START};
 use regression_spec::script;
 
 #[unsafe(export_name = "REGRESSION_STEPS")]
@@ -38,21 +38,10 @@ fn record(call: Call, args: &[i32]) {
     HASH.store(hash, Ordering::Relaxed);
 }
 
-/// The engine's address `at` as an offset into its WAD, marked with `MAPS` in the map WAD.
+/// The engine's address `at` as an offset into the WAD.
 #[inline(never)]
 fn locate(at: *const u8) -> i32 {
-    let (graphics, maps) = engine::wad_addresses();
-    let at = at.addr();
-    let in_maps = if maps > graphics {
-        at >= maps
-    } else {
-        at < graphics
-    };
-    if in_maps {
-        (MAPS | (at - maps) as u32) as i32
-    } else {
-        (at - graphics) as i32
-    }
+    (at.addr() - engine::wad_address()) as i32
 }
 
 /// A column's fields that every column drawer reads.

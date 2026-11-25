@@ -19,7 +19,7 @@ use apus::hal::time::Hertz;
 use cortex_m::interrupt::Mutex;
 
 use crate::packet::Region;
-use crate::storage::wads::Wads;
+use crate::storage::wad::Wad;
 
 /// Tones per second.
 pub const RATE: u32 = 140;
@@ -184,14 +184,14 @@ pub fn init(tim: TIM3, pin: PC9<Input<Floating>>, memory: Region<256>, rcc: &mut
     cortex_m::interrupt::free(|cs| SPEAKER.borrow(cs).replace(Some(speaker)));
 }
 
-/// Starts the PC speaker lump at `at` in the WADs at `volume` (up to 120), in place of the sound
+/// Starts the PC speaker lump at `at` in the WAD at `volume` (up to 120), in place of the sound
 /// playing.
-pub fn play(wads: &mut Wads, at: usize, volume: u8) {
+pub fn play(wad: &mut Wad, at: usize, volume: u8) {
     let mut header = [0; 4];
-    wads.fetch(at, &mut header);
+    wad.fetch(at, &mut header);
     let count = usize::from(u16::from_le_bytes([header[2], header[3]])).min(LONGEST);
     let mut tones = [0; LONGEST];
-    wads.fetch(at + header.len(), &mut tones[..count]);
+    wad.fetch(at + header.len(), &mut tones[..count]);
     let sound = Sound {
         count: count as u8,
         next: 0,
@@ -214,12 +214,12 @@ pub struct Music {
 }
 
 impl Music {
-    /// Starts the song at `at` in the WADs, or stops the music for `None`.
-    pub fn play(&mut self, wads: &mut Wads, song: Option<usize>, looping: bool) {
+    /// Starts the song at `at` in the WAD, or stops the music for `None`.
+    pub fn play(&mut self, wad: &mut Wad, song: Option<usize>, looping: bool) {
         *self = Self::default();
         if let Some(at) = song {
             let mut count = [0; 2];
-            wads.fetch(at, &mut count);
+            wad.fetch(at, &mut count);
             *self = Self {
                 at: at + count.len(),
                 count: u16::from_le_bytes(count),
@@ -228,11 +228,11 @@ impl Music {
             };
         }
         with_speaker(|speaker| (speaker.queued, speaker.note, speaker.click) = (0, [0; 2], &[]));
-        self.read_ahead(wads);
+        self.read_ahead(wad);
     }
 
     /// Tops the queue up once half of it has played.
-    pub fn read_ahead(&mut self, wads: &mut Wads) {
+    pub fn read_ahead(&mut self, wad: &mut Wad) {
         if self.next == self.count {
             return;
         }
@@ -242,7 +242,7 @@ impl Music {
         }
         let count = free.min(usize::from(self.count - self.next));
         let mut pairs = [[0; 2]; QUEUE];
-        wads.fetch(
+        wad.fetch(
             self.at + 2 * usize::from(self.next),
             pairs[..count].as_flattened_mut(),
         );
