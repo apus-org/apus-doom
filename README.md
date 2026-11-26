@@ -26,8 +26,8 @@ Doom on the **APUS board**, a development board built around the STM32F072VBT6 (
 ![Overview](docs/img/overview/overview.svg)
 
 `apus-doom` runs Doom on the APUS board. The underlying engine is
-[femto-doom](https://github.com/embedded-doom/femto-doom), a Doom engine in C for about 16 KB of RAM,
-and its board support is [apus-rs](https://github.com/apus-org/apus-rs), in Rust.
+[femto-doom](https://github.com/embedded-doom/femto-doom), a Doom engine in C for resource-limited
+devices, and its board support is [apus-rs](https://github.com/apus-org/apus-rs), in Rust.
 
 The game data lies in an external NOR flash and is read in place. The game draws straight onto the
 display and takes its input from the touch pad and the buttons on the board.
@@ -37,13 +37,14 @@ the `wad-flash` tool writes the game data into the NOR flash, and the `controls`
 
 ## Features
 
-- Shareware episode, nine maps
-- 3D view 80 × 58, scaled to 240 × 128 on the panel
-- Status bar, menus and intermission at 240 × 160
-- Game data read in place from an external 16 MB SPI NOR flash
-- No frame buffer: columns and pictures go straight to the display
-- Touch pad and buttons on the board, keyboard and gamepad over the USB serial port
-- Doom's PC speaker sounds and one-voice music on the buzzer, volume on the potentiometer
+- **Game:** shareware episode, nine maps
+- **3D view:** 80 × 58, scaled to 240 × 128 on the panel
+- **Screens:** status bar, menus and intermission at 240 × 160
+- **Game data:** read in place from an external 16 MB SPI NOR flash
+- **Drawing:** no frame buffer; columns and pictures go straight to the display
+- **Input:** touch pad and buttons on the board, keyboard and gamepad over VCOM
+- **Sound:** Doom's PC speaker sounds and one-voice music on the buzzer, volume on the
+  potentiometer
 
 ## Specs
 
@@ -97,14 +98,14 @@ cd apus-doom
 - Rust tools:
 
   ```bash
-  rustup target add thumbv6m-none-eabi #Cortex-M0 target
-  cargo install flip-link #linker wrapper for zero-cost stack overflow protection 
+  rustup target add thumbv6m-none-eabi # Cortex-M0 target
+  cargo install flip-link # linker wrapper for zero-cost stack overflow protection
   ```
 
 - [probe-rs](https://probe.rs/docs/getting-started/installation/)
 - [Arm Toolchain for Embedded](https://github.com/arm/arm-toolchain/releases) for femto-doom's C:
   its `clang` on `PATH`, or its path in `CC_thumbv6m_none_eabi`
-- [uv](https://docs.astral.sh/uv/) for the tools
+- [uv](https://docs.astral.sh/uv/) for the Python tools
 
 ### Game data
 
@@ -149,8 +150,8 @@ cargo run --release
 | menu | WAKE-UP | Escape | Start |
 | automap | – | Tab | Back |
 
-The pad's corners combine forward with a turn. Keyboard and gamepad reach the board through the
-controls window, which sends the held keys over VCOM:
+Keyboard and gamepad reach the board through the controls window, which sends the held keys over
+VCOM:
 
 ```bash
 uv run --project tools/controls controls
@@ -160,17 +161,19 @@ uv run --project tools/controls controls
 
 ![Memory](docs/img/memory/memory.svg)
 
-Doom needed 4 MB of RAM in 1993 and loaded its 4 MB of game data from disk. Here the game data
-stays in the NOR flash and is read in place, a few bytes at a time. RAM holds only the level's
+Doom needed 4 MB of RAM in 1993 and loaded its 4 MB of game data from disk. In apus-doom, the game
+data stays in the NOR flash and is read in place, a few bytes at a time. RAM holds only the level's
 changing state and the engine's working buffers.
 
 | Memory | Contents |
 |--------|----------|
 | Flash | code of femto-doom, apus-doom and apus-rs; the engine's tables |
 | RAM | zone with the level's changing state; the engine's working buffers; NOR cache; stack |
-| NOR flash | femto.wad: the nine maps, sprites, wall textures, screens and menus, palettes, sounds and music |
+| NOR flash | femto.wad: the nine maps, sprites, wall textures, screens and menus, palettes, sounds, music and demos |
 
 ## Tests
+
+### Regression
 
 The regression run starts a new game on E1M1, plays a fixed input script and hashes every drawing
 call. The board, the host and Renode must give the same hash; CI runs the host and
@@ -189,7 +192,9 @@ cd tests/regression/host
 cargo run --release -- ../../../wads/femto.wad
 ```
 
-CI also plays the shareware demos (DEMO1, DEMO2, DEMO3) on the host.
+### Demos
+
+CI plays the shareware demos (DEMO1, DEMO2, DEMO3) on the host.
 
 ## Project layout
 
