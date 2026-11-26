@@ -2,16 +2,16 @@
 
 #![allow(unsafe_code, non_snake_case)]
 
-use core::cell::RefCell;
+use core::cell::{RefCell, UnsafeCell};
 use core::ffi::{CStr, c_char, c_int};
 use core::ptr;
 use core::slice;
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use cortex_m::peripheral::SYST;
 use cortex_m::peripheral::syst::SystClkSource;
 use cortex_m_rt::{ExceptionFrame, exception};
-use static_cell::{ConstStaticCell, StaticCell};
+use static_cell::StaticCell;
 
 use crate::controls::Controls;
 use crate::sound;
@@ -23,9 +23,15 @@ const ZONE_SIZE: usize = 8128;
 const TIC_RATE: u32 = 35;
 
 #[repr(C, align(8))]
-struct Zone([u8; ZONE_SIZE]);
+struct Zone(UnsafeCell<[u8; ZONE_SIZE]>);
 
-static ZONE: ConstStaticCell<Zone> = ConstStaticCell::new(Zone([0; ZONE_SIZE]));
+// SAFETY: only reached through the pointer that `I_ZoneBase` hands out once, in thread mode.
+unsafe impl Sync for Zone {}
+
+/// The zone alone, so that its symbol's size is the zone size.
+#[unsafe(no_mangle)]
+static ZONE: Zone = Zone(UnsafeCell::new([0; ZONE_SIZE]));
+static ZONE_TAKEN: AtomicBool = AtomicBool::new(false);
 
 static TICKS: AtomicU32 = AtomicU32::new(0);
 static SYSCLK: AtomicU32 = AtomicU32::new(0);
@@ -219,10 +225,11 @@ extern "C" fn I_Fatal(message: *const c_char) -> ! {
 
 #[unsafe(no_mangle)]
 extern "C" fn I_ZoneBase(size: *mut u32) -> *mut u8 {
-    let zone = ZONE.take();
+    assert!(!ZONE_TAKEN.load(Ordering::Relaxed), "zone taken twice");
+    ZONE_TAKEN.store(true, Ordering::Relaxed);
     // SAFETY: the engine passes its own `uint32_t`.
     unsafe { size.write(ZONE_SIZE as u32) };
-    zone.0.as_mut_ptr()
+    ZONE.0.get().cast()
 }
 
 #[unsafe(no_mangle)]

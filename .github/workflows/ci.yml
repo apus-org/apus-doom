@@ -106,6 +106,47 @@ jobs:
           name: renode-results
           path: ${{ runner.temp }}/results
 
+  demos:
+    name: DEMO1 to DEMO3 in the board's zone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: thumbv6m-none-eabi, i686-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            tests/regression/host
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Arm Toolchain for Embedded, flip-link, gcc-multilib and doom1.wad
+        run: |
+          curl -sSL "https://github.com/arm/arm-toolchain/releases/download/release-$ATFE-ATfE/ATfE-$ATFE-Linux-x86_64.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/ATfE-$ATFE-Linux-x86_64/bin" >> "$GITHUB_PATH"
+          cargo install flip-link --locked
+          sudo apt-get update
+          sudo apt-get install -y doom-wad-shareware gcc-multilib
+          echo "$DOOM1_SHA256  $DOOM1_WAD" | sha256sum -c
+      - name: Build the WAD
+        run: uv run --project femto-doom/tools/femtowad femtowad wad "$DOOM1_WAD" "$RUNNER_TEMP/femto.wad" --sprite-column-shift 0
+      - name: Zone size of the firmware
+        run: |
+          cargo build --release --locked
+          size=$(llvm-nm -S target/thumbv6m-none-eabi/release/apus-doom | awk '$4 == "ZONE" { print $2 }')
+          test -n "$size"
+          echo "ZONE=$((16#$size))" | tee -a "$GITHUB_ENV"
+      - name: Play the demos on the 32-bit host
+        working-directory: tests/regression/host
+        run: |
+          cargo build --release --locked --features demos --target i686-unknown-linux-gnu
+          for demo in demo1 demo2 demo3; do
+            target/i686-unknown-linux-gnu/release/regression-host "$RUNNER_TEMP/femto.wad" "$ZONE" "$demo"
+          done
+
   tools:
     name: ${{ matrix.tool }}
     runs-on: ubuntu-24.04

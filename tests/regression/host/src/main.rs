@@ -1,16 +1,20 @@
-//! Reference for apus-doom regression runs: the engine on the host, on the same script.
+//! Reference for apus-doom regression runs: the engine on the host, on the same script. With the
+//! `demos` feature it plays one of the WAD's demos to its end instead, in a zone of the given size.
 
-use std::ffi::{CStr, c_char, c_int};
+use std::ffi::{CStr, CString, c_char, c_int};
 use std::ops::Range;
 use std::process::exit;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::{env, fs, ptr, slice};
 
 use regression_spec::hash::{self, Call, START};
 use regression_spec::script;
 
-const ZONE_SIZE: usize = 1 << 17;
+/// The script's zone size.
+const SCRIPT_ZONE: usize = 1 << 17;
+
+static ZONE_SIZE: AtomicUsize = AtomicUsize::new(SCRIPT_ZONE);
 
 unsafe extern "C" {
     fn W_SetWad(wad: *const u8);
@@ -74,17 +78,23 @@ fn addresses(wad: &[u8]) -> Range<usize> {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
+    if cfg!(feature = "demos") {
+        let [_, wad, zone, demo] = args.as_slice() else {
+            eprintln!("usage: regression-host WAD ZONE DEMO");
+            exit(2)
+        };
+        let Ok(zone) = zone.parse() else {
+            eprintln!("{zone}: not a size in bytes");
+            exit(2)
+        };
+        ZONE_SIZE.store(zone, Ordering::Relaxed);
+        play_demo(wad, demo)
+    }
     let [_, wad] = args.as_slice() else {
         eprintln!("usage: regression-host WAD");
         exit(2)
     };
-    let wad = load(wad);
-    WAD.set(addresses(wad)).unwrap();
-    // SAFETY: the WAD lives until the end and is 4-byte aligned.
-    unsafe {
-        W_SetWad(wad.as_ptr());
-        D_DoomInit(0, ptr::null());
-    }
+    start(wad, &[]);
     for tic in 1..=script::TICS {
         STEPS.store(tic, Ordering::Relaxed);
         // SAFETY: the engine is set up.
@@ -96,11 +106,42 @@ fn main() {
     println!("HASH {:08x}", HASH.load(Ordering::Relaxed));
 }
 
+/// Loads the WAD and starts the engine with `args`.
+fn start(wad: &str, args: &[&'static CStr]) {
+    let wad = load(wad);
+    WAD.set(addresses(wad)).unwrap();
+    let argv: &[*const c_char] = [c"doom"]
+        .iter()
+        .chain(args)
+        .map(|arg| arg.as_ptr())
+        .collect::<Vec<_>>()
+        .leak();
+    // SAFETY: the WAD and the arguments live until the end, the WAD is 4-byte aligned.
+    unsafe {
+        W_SetWad(wad.as_ptr());
+        D_DoomInit(argv.len() as c_int, argv.as_ptr());
+    }
+}
+
+/// Plays the demo, one tic per step, until the engine quits at its end.
+fn play_demo(wad: &str, demo: &str) -> ! {
+    let demo = CString::new(demo)
+        .unwrap_or_else(|_| exit(2))
+        .into_boxed_c_str();
+    start(wad, &[c"-timedemo", Box::leak(demo)]);
+    loop {
+        STEPS.fetch_add(1, Ordering::Relaxed);
+        // SAFETY: the engine is set up.
+        unsafe { D_DoomStep() };
+    }
+}
+
 #[unsafe(no_mangle)]
 extern "C" fn I_ZoneBase(size: *mut u32) -> *mut u8 {
-    let zone = vec![0u128; ZONE_SIZE / 16].leak();
+    let bytes = ZONE_SIZE.load(Ordering::Relaxed);
+    let zone = vec![0u128; bytes.div_ceil(16)].leak();
     // SAFETY: the engine passes its own `uint32_t`.
-    unsafe { size.write(ZONE_SIZE as u32) };
+    unsafe { size.write(bytes as u32) };
     zone.as_mut_ptr().cast()
 }
 
@@ -111,6 +152,9 @@ extern "C" fn I_GetTime() -> i32 {
 
 #[unsafe(no_mangle)]
 extern "C" fn I_StartTic() {
+    if cfg!(feature = "demos") {
+        return;
+    }
     for (key, pressed) in script::keys(STEPS.load(Ordering::Relaxed)) {
         let event = Event {
             kind: if pressed { 0 } else { 1 },

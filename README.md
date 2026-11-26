@@ -37,7 +37,7 @@ the `wad-flash` tool writes the game data into the NOR flash, and the `controls`
 
 ## Features
 
-- Shareware episode, every map on every skill that fits into the zone
+- Shareware episode, nine maps
 - 3D view 80 × 58, scaled to 240 × 128 on the panel
 - Status bar, menus and intermission at 240 × 160
 - Game data read in place from an external 16 MB SPI NOR flash
@@ -61,20 +61,11 @@ the `wad-flash` tool writes the game data into the NOR flash, and the `controls`
 
 ## Status
 
-| Map | I'm too young to die | Hey, not too rough | Hurt me plenty | Ultra-Violence | Nightmare! |
-|-----|:---:|:---:|:---:|:---:|:---:|
-| E1M1 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| E1M2 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| E1M3 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| E1M4 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| E1M5 | ✓ | ✓ | ✓ | ✓ | – |
-| E1M6 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| E1M7 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| E1M8 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| E1M9 | ✓ | ✓ | ✓ | – | – |
-
-- ✓: the level fits into the zone; 
-- –: it needs more and stops with an error.
+| Demo | Map | Skill | Runs |
+|------|-----|-------|:---:|
+| DEMO1 | E1M5 | Hurt me plenty | ✓ |
+| DEMO2 | E1M3 | Hurt me plenty | ✓ |
+| DEMO3 | E1M7 | Hurt me plenty | ✓ |
 
 ## Limitations
 
@@ -197,6 +188,8 @@ On the host:
 cd tests/regression/host
 cargo run --release -- ../../../wads/femto.wad
 ```
+
+CI also plays the shareware demos (DEMO1, DEMO2, DEMO3) on the host.
 
 ## Project layout
 
