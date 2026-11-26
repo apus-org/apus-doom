@@ -19,6 +19,7 @@ const WRAPPED: &[&str] = &[
     "I_SetPalette",
     "I_GetTime",
     "I_StartTic",
+    "I_Quit",
 ];
 
 /// Engine options: a name, and a number or nothing.

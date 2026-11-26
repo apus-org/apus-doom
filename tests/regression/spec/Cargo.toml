@@ -3,5 +3,5 @@ name = "regression-spec"
 version = "0.1.0"
 edition = "2024"
 license = "GPL-2.0-or-later"
-description = "Input and drawing hash of apus-doom regression runs"
+description = "Demo and drawing hash of apus-doom regression runs"
 publish = false

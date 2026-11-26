@@ -1,5 +1,7 @@
 #![no_std]
 
+use core::ffi::CStr;
+
 use apus::board::defaults::SPI1_FREQUENCY;
 use apus::board::resources::Resources;
 use apus::bsp::buttons::Buttons;
@@ -35,12 +37,16 @@ pub mod config {
     };
 }
 
-/// Sets the board up and the game on it.
+/// Sets the board up and the game on it; with `demo`, the game plays that demo once and quits.
 ///
 /// # Panics
 ///
 /// If the NOR or the WAD image in it is missing, or on a second call.
-pub fn start(p: pac::Peripherals, core: cortex_m::Peripherals) -> Engine {
+pub fn start(
+    p: pac::Peripherals,
+    core: cortex_m::Peripherals,
+    demo: Option<&'static CStr>,
+) -> Engine {
     let mut res = Resources::new(p);
     let sysclk = res.rcc.clocks.sysclk().0;
 
@@ -70,5 +76,5 @@ pub fn start(p: pac::Peripherals, core: cortex_m::Peripherals) -> Engine {
 
     let draw = video::draw::State::new(packet.colormap);
 
-    Engine::init(wad, screen, draw, controls, knob, core.SYST, sysclk)
+    Engine::init(wad, screen, draw, controls, knob, core.SYST, sysclk, demo)
 }

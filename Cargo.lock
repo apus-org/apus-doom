@@ -30,6 +30,7 @@ dependencies = [
  "cc",
  "cortex-m",
  "cortex-m-rt",
+ "cortex-m-semihosting",
  "crc",
  "defmt",
  "defmt-rtt",
@@ -184,6 +185,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "cortex-m-semihosting"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fb6d409db102d77600a714dfa93744e379d9a7e03cbb175d64f09e14d3e921a2"
+dependencies = [
+ "critical-section",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
-//! Reference for apus-doom regression runs: the engine on the host, on the same script. With the
-//! `demos` feature it plays one of the WAD's demos to its end instead, in a zone of the given size.
+//! Reference for apus-doom regression runs: the engine on the host, playing the same demo to its
+//! end. With a demo and a zone size, it plays that demo in a zone of that size instead.
 
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::ops::Range;
@@ -9,24 +9,16 @@ use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::{env, fs, ptr, slice};
 
 use regression_spec::hash::{self, Call, START};
-use regression_spec::script;
 
-/// The script's zone size.
-const SCRIPT_ZONE: usize = 1 << 17;
+/// The regression run's zone size.
+const REGRESSION_ZONE: usize = 1 << 17;
 
-static ZONE_SIZE: AtomicUsize = AtomicUsize::new(SCRIPT_ZONE);
+static ZONE_SIZE: AtomicUsize = AtomicUsize::new(REGRESSION_ZONE);
 
 unsafe extern "C" {
     fn W_SetWad(wad: *const u8);
     fn D_DoomInit(argc: c_int, argv: *const *const c_char);
     fn D_DoomStep();
-    fn D_PostEvent(event: *const Event);
-}
-
-#[repr(C)]
-struct Event {
-    kind: c_int,
-    key: i16,
 }
 
 #[repr(C)]
@@ -78,61 +70,49 @@ fn addresses(wad: &[u8]) -> Range<usize> {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    if cfg!(feature = "demos") {
-        let [_, wad, zone, demo] = args.as_slice() else {
-            eprintln!("usage: regression-host WAD ZONE DEMO");
-            exit(2)
-        };
-        let Ok(zone) = zone.parse() else {
-            eprintln!("{zone}: not a size in bytes");
-            exit(2)
-        };
-        ZONE_SIZE.store(zone, Ordering::Relaxed);
-        play_demo(wad, demo)
-    }
-    let [_, wad] = args.as_slice() else {
-        eprintln!("usage: regression-host WAD");
-        exit(2)
-    };
-    start(wad, &[]);
-    for tic in 1..=script::TICS {
-        STEPS.store(tic, Ordering::Relaxed);
-        // SAFETY: the engine is set up.
-        unsafe { D_DoomStep() };
-        if tic % 100 == 0 {
-            println!("tic {tic} hash {:08x}", HASH.load(Ordering::Relaxed));
+    let (wad, demo) = match args.as_slice() {
+        [_, wad] => (wad, regression_spec::DEMO),
+        [_, wad, demo, zone] => {
+            let Ok(zone) = zone.parse() else {
+                eprintln!("{zone}: not a size in bytes");
+                exit(2)
+            };
+            ZONE_SIZE.store(zone, Ordering::Relaxed);
+            let Ok(demo) = CString::new(demo.as_str()) else {
+                eprintln!("{demo}: not a demo name");
+                exit(2)
+            };
+            (wad, &*Box::leak(demo.into_boxed_c_str()))
         }
-    }
-    println!("HASH {:08x}", HASH.load(Ordering::Relaxed));
+        _ => {
+            eprintln!("usage: regression-host WAD [DEMO ZONE]");
+            exit(2)
+        }
+    };
+    play(wad, demo)
 }
 
-/// Loads the WAD and starts the engine with `args`.
-fn start(wad: &str, args: &[&'static CStr]) {
+/// Plays the demo, one tic per step, until the engine quits at its end.
+fn play(wad: &str, demo: &'static CStr) -> ! {
     let wad = load(wad);
     WAD.set(addresses(wad)).unwrap();
-    let argv: &[*const c_char] = [c"doom"]
-        .iter()
-        .chain(args)
-        .map(|arg| arg.as_ptr())
-        .collect::<Vec<_>>()
+    let argv: &[*const c_char] = [c"doom", c"-timedemo", demo]
+        .map(CStr::as_ptr)
+        .to_vec()
         .leak();
-    // SAFETY: the WAD and the arguments live until the end, the WAD is 4-byte aligned.
+    // SAFETY: the WAD and the command line live until the end, the WAD is 4-byte aligned.
     unsafe {
         W_SetWad(wad.as_ptr());
         D_DoomInit(argv.len() as c_int, argv.as_ptr());
     }
-}
-
-/// Plays the demo, one tic per step, until the engine quits at its end.
-fn play_demo(wad: &str, demo: &str) -> ! {
-    let demo = CString::new(demo)
-        .unwrap_or_else(|_| exit(2))
-        .into_boxed_c_str();
-    start(wad, &[c"-timedemo", Box::leak(demo)]);
     loop {
-        STEPS.fetch_add(1, Ordering::Relaxed);
+        let tic = STEPS.load(Ordering::Relaxed) + 1;
+        STEPS.store(tic, Ordering::Relaxed);
         // SAFETY: the engine is set up.
         unsafe { D_DoomStep() };
+        if tic.is_multiple_of(100) {
+            println!("tic {tic} hash {:08x}", HASH.load(Ordering::Relaxed));
+        }
     }
 }
 
@@ -151,22 +131,11 @@ extern "C" fn I_GetTime() -> i32 {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn I_StartTic() {
-    if cfg!(feature = "demos") {
-        return;
-    }
-    for (key, pressed) in script::keys(STEPS.load(Ordering::Relaxed)) {
-        let event = Event {
-            kind: if pressed { 0 } else { 1 },
-            key: key.into(),
-        };
-        // SAFETY: the engine copies the event.
-        unsafe { D_PostEvent(&event) };
-    }
-}
+extern "C" fn I_StartTic() {}
 
 #[unsafe(no_mangle)]
 extern "C" fn I_Quit() -> ! {
+    println!("HASH {:08x}", HASH.load(Ordering::Relaxed));
     exit(0)
 }
 

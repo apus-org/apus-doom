@@ -1,4 +1,3 @@
-use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,10 +16,7 @@ fn options(path: &str) -> Vec<(String, Option<i64>)> {
 }
 
 fn main() {
-    let mut options = options("../../../femto-doom.toml");
-    if env::var_os("CARGO_FEATURE_DEMOS").is_some() {
-        options.retain(|(name, _)| name != "NO_DEMOS");
-    }
+    let options = options("../../../femto-doom.toml");
     let engine = Path::new("../../../engine/femto-doom/src");
     let mut sources: Vec<PathBuf> = fs::read_dir(engine)
         .expect("engine/femto-doom/src missing: git submodule update --init")

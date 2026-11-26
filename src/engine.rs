@@ -55,6 +55,14 @@ struct Shared(RefCell<Option<&'static mut Platform>>);
 unsafe impl Sync for Shared {}
 
 static PLATFORM: Shared = Shared(RefCell::new(None));
+
+/// Doom's command line, which the engine keeps.
+struct Argv([*const c_char; 3]);
+
+// SAFETY: the pointers lead to static strings, which are only read.
+unsafe impl Send for Argv {}
+
+static ARGV: StaticCell<Argv> = StaticCell::new();
 static PLATFORM_CELL: StaticCell<Platform> = StaticCell::new();
 
 pub(crate) fn with<R>(f: impl FnOnce(&mut Platform) -> R) -> R {
@@ -91,11 +99,13 @@ pub struct Engine {
 
 impl Engine {
     /// Sets the game up on the WAD, drawing on `screen` with `draw`, played with `controls`,
-    /// its volume set with `knob`, with tics from `syst` at `sysclk` Hz.
+    /// its volume set with `knob`, with tics from `syst` at `sysclk` Hz. With `demo`, the game
+    /// plays that demo once, a tic per step, and quits at its end.
     ///
     /// # Panics
     ///
     /// On a second call.
+    #[expect(clippy::too_many_arguments, reason = "the board's parts the game uses")]
     pub fn init(
         wad: Wad,
         screen: Screen,
@@ -104,6 +114,7 @@ impl Engine {
         knob: sound::Knob,
         mut syst: SYST,
         sysclk: u32,
+        demo: Option<&'static CStr>,
     ) -> Self {
         let address = wad.address();
         let platform = PLATFORM_CELL.init(Platform {
@@ -122,10 +133,15 @@ impl Engine {
         syst.clear_current();
         syst.enable_interrupt();
         syst.enable_counter();
-        // SAFETY: the address is inside the image, which `W_Fetch` reads.
+        let argv = ARGV.init(Argv(match demo {
+            Some(demo) => [c"doom".as_ptr(), c"-timedemo".as_ptr(), demo.as_ptr()],
+            None => [c"doom".as_ptr(), ptr::null(), ptr::null()],
+        }));
+        // SAFETY: the address is inside the image, which `W_Fetch` reads; the command line is
+        // static.
         unsafe {
             W_SetWad(ptr::without_provenance(address));
-            D_DoomInit(0, ptr::null());
+            D_DoomInit(if demo.is_some() { 3 } else { 1 }, argv.0.as_ptr());
         }
         Self { _private: () }
     }
@@ -161,7 +177,7 @@ pub fn clock_hz() -> u32 {
 }
 
 /// Posts a key going down (`pressed`) or up to the engine.
-pub fn post_key(key: u8, pressed: bool) {
+fn post_key(key: u8, pressed: bool) {
     let kind = if pressed {
         EventKind::KeyDown
     } else {

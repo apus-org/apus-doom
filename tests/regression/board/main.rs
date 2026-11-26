@@ -1,4 +1,4 @@
-//! Regression run: the game on a fixed script, one tic per step. Prints the hash of the
+//! Regression run: the game plays the demo to its end, one tic per step. Prints the hash of the
 //! drawing calls, to compare with the reference, and the time per tic.
 
 #![no_std]
@@ -6,12 +6,15 @@
 
 mod wrap;
 
+use core::cell::RefCell;
+
 use apus::hal::pac;
 use apus_doom::engine;
+use cortex_m::interrupt::{self, Mutex};
 use cortex_m_rt::entry;
+use cortex_m_semihosting::debug;
 use defmt_rtt as _;
 use panic_probe as _;
-use regression_spec::script::{PLAY, TICS};
 
 /// Histogram bins of a millisecond, in µs.
 const BIN: u32 = 1000;
@@ -48,42 +51,48 @@ impl Times {
     }
 }
 
+static TIMES: Mutex<RefCell<Times>> = Mutex::new(RefCell::new(Times {
+    bins: [0; BINS],
+    count: 0,
+    sum: 0,
+    max: 0,
+}));
+
 #[entry]
 fn main() -> ! {
     defmt::info!("apus-doom regression run");
 
     let p = pac::Peripherals::take().unwrap();
     let core = cortex_m::Peripherals::take().unwrap();
-    let mut engine = apus_doom::start(p, core);
+    let mut engine = apus_doom::start(p, core, Some(regression_spec::DEMO));
     let hz = u64::from(engine::clock_hz());
-    let mut times = Times {
-        bins: [0; BINS],
-        count: 0,
-        sum: 0,
-        max: 0,
-    };
-    for tic in 1..=TICS {
+    loop {
         let start = engine::cycles();
-        wrap::step(&mut engine);
-        if tic >= PLAY {
-            let cycles = u64::from(engine::cycles().wrapping_sub(start));
-            times.add((cycles * 1_000_000 / hz) as u32);
-        }
-        if tic % 100 == 0 {
+        let tic = wrap::step(&mut engine);
+        let us = (u64::from(engine::cycles().wrapping_sub(start)) * 1_000_000 / hz) as u32;
+        interrupt::free(|cs| TIMES.borrow(cs).borrow_mut().add(us));
+        if tic.is_multiple_of(100) {
             defmt::info!("tic {=u32} hash {=u32:08x}", tic, wrap::hash());
         }
     }
+}
 
+/// Reports the run when the engine quits at the demo's end.
+fn finish() -> ! {
     wrap::done();
     defmt::info!("HASH {=u32:08x}", wrap::hash());
-    defmt::info!(
-        "{=u32} tics of play: mean {=u32} us, median {=u32} us, p99 {=u32} us, max {=u32} us",
-        times.count,
-        times.sum / times.count,
-        times.quantile(500),
-        times.quantile(990),
-        times.max,
-    );
+    interrupt::free(|cs| {
+        let times = TIMES.borrow(cs).borrow();
+        defmt::info!(
+            "{=u32} tics: mean {=u32} us, median {=u32} us, p99 {=u32} us, max {=u32} us",
+            times.count,
+            times.sum / times.count.max(1),
+            times.quantile(500),
+            times.quantile(990),
+            times.max,
+        );
+    });
+    debug::exit(debug::EXIT_SUCCESS);
     loop {
         cortex_m::asm::bkpt();
     }

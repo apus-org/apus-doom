@@ -6,10 +6,6 @@ license = "GPL-2.0-or-later"
 description = "apus-doom regression run on the host, the reference for the board and Renode"
 publish = false
 
-[features]
-# Plays one of the WAD's demos instead of the script.
-demos = []
-
 [dependencies]
 regression-spec = { path = "../spec" }
 

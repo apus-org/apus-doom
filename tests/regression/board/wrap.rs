@@ -1,5 +1,5 @@
-//! The linker wraps the platform functions, so the engine takes one tic per step and its keys
-//! from the script, and every drawing call goes into the hash.
+//! The linker wraps the platform functions, so the engine takes one tic per step without input,
+//! every drawing call goes into the hash, and the run ends where the engine quits.
 
 #![allow(unsafe_code, non_snake_case)]
 
@@ -8,7 +8,6 @@ use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use apus_doom::engine::{self, Engine};
 use apus_doom::video::draw::DrawColumnVars;
 use regression_spec::hash::{self, Call, START};
-use regression_spec::script;
 
 #[unsafe(export_name = "REGRESSION_STEPS")]
 static STEPS: AtomicU32 = AtomicU32::new(0);
@@ -17,10 +16,12 @@ static HASH: AtomicU32 = AtomicU32::new(START);
 #[unsafe(export_name = "REGRESSION_DONE")]
 static DONE: AtomicBool = AtomicBool::new(false);
 
-/// Runs one tic and draws it.
-pub fn step(engine: &mut Engine) {
-    STEPS.store(STEPS.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
+/// Runs one tic and draws it; returns the tics so far.
+pub fn step(engine: &mut Engine) -> u32 {
+    let tic = STEPS.load(Ordering::Relaxed) + 1;
+    STEPS.store(tic, Ordering::Relaxed);
     engine.step();
+    tic
 }
 
 /// The hash of the drawing calls so far.
@@ -108,8 +109,9 @@ extern "C" fn __wrap_I_GetTime() -> i32 {
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn __wrap_I_StartTic() {
-    for (key, pressed) in script::keys(STEPS.load(Ordering::Relaxed)) {
-        engine::post_key(key, pressed);
-    }
+extern "C" fn __wrap_I_StartTic() {}
+
+#[unsafe(no_mangle)]
+extern "C" fn __wrap_I_Quit() -> ! {
+    crate::finish()
 }

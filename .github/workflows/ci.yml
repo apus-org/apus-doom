@@ -142,9 +142,9 @@ jobs:
       - name: Play the demos on the 32-bit host
         working-directory: tests/regression/host
         run: |
-          cargo build --release --locked --features demos --target i686-unknown-linux-gnu
+          cargo build --release --locked --target i686-unknown-linux-gnu
           for demo in demo1 demo2 demo3; do
-            target/i686-unknown-linux-gnu/release/regression-host "$RUNNER_TEMP/femto.wad" "$ZONE" "$demo"
+            target/i686-unknown-linux-gnu/release/regression-host "$RUNNER_TEMP/femto.wad" "$demo" "$ZONE"
           done
 
   tools:

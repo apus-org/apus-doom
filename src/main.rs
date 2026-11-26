@@ -12,7 +12,7 @@ fn main() -> ! {
 
     let p = pac::Peripherals::take().unwrap();
     let core = cortex_m::Peripherals::take().unwrap();
-    let mut engine = apus_doom::start(p, core);
+    let mut engine = apus_doom::start(p, core, None);
     loop {
         engine.step();
     }
