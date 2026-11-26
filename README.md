@@ -79,11 +79,11 @@ the `wad-flash` tool writes the game data into the NOR flash, and the `controls`
 
 ### Hardware
 
-- APUS board, with USB cables to PROG (1) and VCOM (3):
+- APUS board, with USB cables connected to PROG (1) and VCOM (3):
 
   ![USB ports](docs/img/usb-ports.png)
 
-- [Adafruit 5643](https://www.digikey.at/de/products/detail/adafruit-industries-llc/5643/17051328) SPI flash breakout (W25Q128JV) on the Arduino header:
+- [Adafruit 5643](https://www.digikey.at/de/products/detail/adafruit-industries-llc/5643/17051328) SPI flash breakout (W25Q128JV) connected on the Arduino header:
 
   ![Wiring](docs/img/wiring/wiring.svg)
 
@@ -184,39 +184,30 @@ Renode must give the same hash; CI runs the host and Renode.
 On the board:
 
 ```bash
-cargo test --release --test regression
+uv run tests/regression/board/run.py
 ```
 
 On the host:
 
 ```bash
-cd tests/regression/host
-cargo run --release -- ../../../wads/femto.wad
+uv run tests/regression/host/run.py
 ```
 
-In Renode, with [apus-renode](https://github.com/apus-org/apus-renode) next to apus-doom and the
-host's hash as reference:
+In Renode, with apus-renode next to apus-doom:
 
 ```bash
 git clone https://github.com/apus-org/apus-renode ../apus-renode
-uv run --project tools/wad-flash wad-flash wads/femto.wad --image target/nor.img
-hash=$(cd tests/regression/host && cargo run --release -- ../../../wads/femto.wad | sed -n 's/^HASH //p')
-firmware=$(cargo test --release --test regression --no-run 2>&1 | sed -n 's/.*Executable .* (\(.*\))$/\1/p')
-renode-test tests/regression/renode/regression.robot --variable FIRMWARE:$PWD/$firmware --variable HASH:$hash
+uv run tests/regression/renode/run.py
 ```
 
 ### Demos
 
 The shareware demos (DEMO1, DEMO2, DEMO3) must play to their end in the zone, the memory the
-firmware sets aside for the level. CI reads the zone size from the firmware's `ZONE` symbol and
-plays each demo on the host, built for 32 bits, where the engine needs the same zone as on the
-board:
+firmware sets aside for the level. The script plays them on the host, built for 32 bits, in a zone
+of the firmware's size:
 
 ```bash
-cargo build --release
-zone=$((16#$(llvm-nm -S target/thumbv6m-none-eabi/release/apus-doom | awk '$4 == "ZONE" { print $2 }')))
-cd tests/regression/host
-cargo run --release --target i686-unknown-linux-gnu -- ../../../wads/femto.wad demo1 $zone
+uv run tests/demos/run.py
 ```
 
 ## Project layout
@@ -228,6 +219,7 @@ cargo run --release --target i686-unknown-linux-gnu -- ../../../wads/femto.wad d
 | [engine/femto-doom/](engine/femto-doom/) | engine, submodule |
 | [femto-doom.toml](femto-doom.toml) | engine build options |
 | [tests/regression/](tests/regression/) | regression run: on the board, on the host and in Renode |
+| [tests/demos/](tests/demos/) | shareware demos in the firmware's zone |
 | [tools/wad-flash/](tools/wad-flash/) | flash the WAD onto NOR flash |
 | [tools/controls/](tools/controls/) | keyboard and gamepad over VCOM |
 | [docs/](docs/) | images |

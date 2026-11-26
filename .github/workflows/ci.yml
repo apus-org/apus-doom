@@ -78,7 +78,7 @@ jobs:
         run: |
           cargo fmt -- --check
           cargo clippy --release --locked -- -D warnings
-          cargo run --release --locked -- "$RUNNER_TEMP/femto.wad" | tee out.txt
+          uv run run.py "$RUNNER_TEMP/femto.wad" | tee out.txt
           hash=$(sed -n 's/^HASH //p' out.txt)
           test -n "$hash"
           echo "HASH=$hash" >> "$GITHUB_ENV"
@@ -133,19 +133,17 @@ jobs:
           echo "$DOOM1_SHA256  $DOOM1_WAD" | sha256sum -c
       - name: Build the WAD
         run: uv run --project engine/femto-doom/tools/femtowad femtowad wad "$DOOM1_WAD" "$RUNNER_TEMP/femto.wad"
-      - name: Zone size of the firmware
-        run: |
-          cargo build --release --locked
-          size=$(llvm-nm -S target/thumbv6m-none-eabi/release/apus-doom | awk '$4 == "ZONE" { print $2 }')
-          test -n "$size"
-          echo "ZONE=$((16#$size))" | tee -a "$GITHUB_ENV"
-      - name: Play the demos on the 32-bit host
-        working-directory: tests/regression/host
-        run: |
-          cargo build --release --locked --target i686-unknown-linux-gnu
-          for demo in demo1 demo2 demo3; do
-            target/i686-unknown-linux-gnu/release/regression-host "$RUNNER_TEMP/femto.wad" "$demo" "$ZONE"
-          done
+      - name: Play the demos
+        run: uv run tests/demos/run.py "$RUNNER_TEMP/femto.wad"
+
+  scripts:
+    name: "scripts: ruff"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx ruff check --line-length 120 docs tests
+      - run: uvx ruff format --line-length 120 --check docs tests
 
   tools:
     name: "tools: ${{ matrix.tool }}"
