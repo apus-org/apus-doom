@@ -26,7 +26,7 @@ Doom on the **APUS board**, a development board built around the STM32F072VBT6 (
 ![Overview](docs/img/overview/overview.svg)
 
 `apus-doom` runs Doom on the APUS board. The underlying engine is
-[femto-doom](https://github.com/jj-libre/femto-doom), a Doom engine in C for about 16 KB of RAM,
+[femto-doom](https://github.com/embedded-doom/femto-doom), a Doom engine in C for about 16 KB of RAM,
 and its board support is [apus-rs](https://github.com/apus-org/apus-rs), in Rust.
 
 The game data lies in an external NOR flash and is read in place. The game draws straight onto the
@@ -109,7 +109,7 @@ cd apus-doom
 ### Game data
 
 The game data comes from Doom's shareware `doom1.wad`.
-[femtowad](https://github.com/jj-libre/femto-doom/tree/main/tools/femtowad) builds femto-doom's
+[femtowad](https://github.com/embedded-doom/femto-doom/tree/main/tools/femtowad) builds femto-doom's
 WAD from it:
 
 ```bash
