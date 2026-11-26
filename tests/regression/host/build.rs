@@ -21,9 +21,9 @@ fn main() {
     if env::var_os("CARGO_FEATURE_DEMOS").is_some() {
         options.retain(|(name, _)| name != "NO_DEMOS");
     }
-    let engine = Path::new("../../../femto-doom/src");
+    let engine = Path::new("../../../engine/femto-doom/src");
     let mut sources: Vec<PathBuf> = fs::read_dir(engine)
-        .expect("femto-doom/src missing: git submodule update --init")
+        .expect("engine/femto-doom/src missing: git submodule update --init")
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "c"))
         .collect();
@@ -42,6 +42,6 @@ fn main() {
     }
     build.files(&sources).compile("femtodoom");
 
-    println!("cargo:rerun-if-changed=../../../femto-doom/src");
+    println!("cargo:rerun-if-changed=../../../engine/femto-doom/src");
     println!("cargo:rerun-if-changed=../../../femto-doom.toml");
 }

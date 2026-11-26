@@ -71,7 +71,7 @@ jobs:
           echo "$DOOM1_SHA256  $DOOM1_WAD" | sha256sum -c
       - name: Build the WAD and the NOR image
         run: |
-          uv run --project femto-doom/tools/femtowad femtowad wad "$DOOM1_WAD" "$RUNNER_TEMP/femto.wad" --sprite-column-shift 0
+          uv run --project engine/femto-doom/tools/femtowad femtowad wad "$DOOM1_WAD" "$RUNNER_TEMP/femto.wad"
           uv run --project tools/wad-flash wad-flash "$RUNNER_TEMP/femto.wad" --image "$RUNNER_TEMP/nor.img"
       - name: Host run
         working-directory: tests/regression/host
@@ -132,7 +132,7 @@ jobs:
           sudo apt-get install -y doom-wad-shareware gcc-multilib
           echo "$DOOM1_SHA256  $DOOM1_WAD" | sha256sum -c
       - name: Build the WAD
-        run: uv run --project femto-doom/tools/femtowad femtowad wad "$DOOM1_WAD" "$RUNNER_TEMP/femto.wad" --sprite-column-shift 0
+        run: uv run --project engine/femto-doom/tools/femtowad femtowad wad "$DOOM1_WAD" "$RUNNER_TEMP/femto.wad"
       - name: Zone size of the firmware
         run: |
           cargo build --release --locked

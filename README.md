@@ -113,7 +113,7 @@ The game data comes from Doom's shareware `doom1.wad`.
 WAD from it:
 
 ```bash
-uv run --project femto-doom/tools/femtowad femtowad wad doom1.wad wads/femto.wad --sprite-column-shift 0
+uv run --project engine/femto-doom/tools/femtowad femtowad wad doom1.wad wads/femto.wad
 ```
 
 ### NOR flash
@@ -197,7 +197,7 @@ CI also plays the shareware demos (DEMO1, DEMO2, DEMO3) on the host.
 |------|----------|
 | [src/](src/) | firmware: engine platform, display, NOR flash, controls, sound |
 | [src/bin/](src/bin/) | NOR loader |
-| [femto-doom/](femto-doom/) | engine, submodule |
+| [engine/femto-doom/](engine/femto-doom/) | engine, submodule |
 | [femto-doom.toml](femto-doom.toml) | engine build options |
 | [tests/regression/](tests/regression/) | regression run: on the board, on the host and in Renode |
 | [tools/wad-flash/](tools/wad-flash/) | flash the WAD onto NOR flash |

@@ -37,9 +37,9 @@ fn options(path: &str) -> Vec<(String, Option<i64>)> {
 
 fn main() {
     let options = options("femto-doom.toml");
-    let engine = Path::new("femto-doom/src");
+    let engine = Path::new("engine/femto-doom/src");
     let mut sources: Vec<PathBuf> = fs::read_dir(engine)
-        .expect("femto-doom/src missing: git submodule update --init")
+        .expect("engine/femto-doom/src missing: git submodule update --init")
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|ext| ext == "c"))
         .collect();
@@ -74,6 +74,6 @@ fn main() {
         println!("cargo:rustc-link-arg-tests=--wrap={name}");
     }
 
-    println!("cargo:rerun-if-changed=femto-doom/src");
+    println!("cargo:rerun-if-changed=engine/femto-doom/src");
     println!("cargo:rerun-if-changed=femto-doom.toml");
 }
