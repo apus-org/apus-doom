@@ -3,7 +3,7 @@ connectors:
     type: APUS board
     subtype: Arduino header
     pins: [3V3, GND, D13, D12, D11, D10]
-  NOR:
+  NOR flash:
     type: Adafruit 5643
     subtype: SPI flash, W25Q128JV
     pins: [VIN, 3V3, GND, SCK, MISO, MOSI, CS]
@@ -17,4 +17,4 @@ cables:
 connections:
   - - APUS: [3V3, GND, D13, D12, D11, D10]
     - W1: [1-6]
-    - NOR: [VIN, GND, SCK, MISO, MOSI, CS]
+    - NOR flash: [VIN, GND, SCK, MISO, MOSI, CS]
