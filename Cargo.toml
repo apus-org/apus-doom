@@ -38,6 +38,11 @@ name = "regression"
 path = "tests/regression/board/main.rs"
 harness = false
 
+[[bench]]
+name = "demos"
+path = "benches/demos.rs"
+harness = false
+
 [workspace]
 members = ["tests/regression/spec"]
 exclude = ["tests/regression/host"]

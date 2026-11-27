@@ -18,6 +18,7 @@ Doom on the **APUS board**, a development board built around the STM32F072VBT6 (
 - [Controls](#controls)
 - [Where's All the Data?](#wheres-all-the-data)
 - [Tests](#tests)
+- [Benches](#benches)
 - [Project layout](#project-layout)
 - [License](#license)
 
@@ -210,6 +211,14 @@ of the firmware's size:
 uv run tests/demos/run.py
 ```
 
+## Benches
+
+On the board, with the time per tic of each shareware demo:
+
+```bash
+uv run benches/run.py
+```
+
 ## Project layout
 
 | Path | Contents |
@@ -220,6 +229,7 @@ uv run tests/demos/run.py
 | [femto-doom.toml](femto-doom.toml) | engine build options |
 | [tests/regression/](tests/regression/) | regression run: on the board, on the host and in Renode |
 | [tests/demos/](tests/demos/) | shareware demos in the firmware's zone |
+| [benches/](benches/) | time per tic of the shareware demos on the board |
 | [tools/wad-flash/](tools/wad-flash/) | flash the WAD onto NOR flash |
 | [tools/controls/](tools/controls/) | keyboard and gamepad over VCOM |
 | [docs/](docs/) | images |

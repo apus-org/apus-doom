@@ -1,0 +1,49 @@
+//! Bench: the game plays a shareware demo to its end, one tic per step, and prints each tic's time
+//! in µs. `BENCH_DEMO` at build time picks DEMO1, DEMO2 or DEMO3 (1, 2 or 3; 1 if unset).
+
+#![no_std]
+#![no_main]
+
+use core::ffi::CStr;
+
+use apus::hal::pac;
+use apus_doom::engine;
+use cortex_m_rt::entry;
+use cortex_m_semihosting::debug;
+use defmt_rtt as _;
+use panic_probe as _;
+
+const DEMO: &CStr = match option_env!("BENCH_DEMO") {
+    Some(number) => match number.as_bytes() {
+        [b'2'] => c"demo2",
+        [b'3'] => c"demo3",
+        _ => c"demo1",
+    },
+    None => c"demo1",
+};
+
+#[entry]
+fn main() -> ! {
+    defmt::info!("BENCH {=str}", DEMO.to_str().unwrap_or("?"));
+    let p = pac::Peripherals::take().unwrap();
+    let core = cortex_m::Peripherals::take().unwrap();
+    let mut engine = apus_doom::start(p, core, Some(DEMO));
+    let hz = u64::from(engine::clock_hz());
+    loop {
+        let start = engine::cycles();
+        engine.step();
+        let us = u64::from(engine::cycles().wrapping_sub(start)) * 1_000_000 / hz;
+        defmt::info!("TIC {=u64}", us);
+    }
+}
+
+/// Ends the run when the engine quits at the demo's end.
+#[allow(unsafe_code, non_snake_case)]
+#[unsafe(no_mangle)]
+extern "C" fn __wrap_I_Quit() -> ! {
+    defmt::info!("END");
+    debug::exit(debug::EXIT_SUCCESS);
+    loop {
+        cortex_m::asm::bkpt();
+    }
+}

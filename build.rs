@@ -74,6 +74,7 @@ fn main() {
     for name in WRAPPED {
         println!("cargo:rustc-link-arg-tests=--wrap={name}");
     }
+    println!("cargo:rustc-link-arg-benches=--wrap=I_Quit");
 
     println!("cargo:rerun-if-changed=engine/femto-doom/src");
     println!("cargo:rerun-if-changed=femto-doom.toml");
