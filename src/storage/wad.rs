@@ -1,4 +1,4 @@
-//! The WAD in the NOR flash, read through a line cache.
+//! The WAD in the NOR flash, read through a two-way line cache.
 
 use crc::{CRC_32_ISO_HDLC, Crc};
 use static_cell::ConstStaticCell;
@@ -13,8 +13,9 @@ const CRC: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 /// Where the engine sees the NOR.
 pub const BASE: usize = 0x6000_0000;
 
-const LINE: usize = 32;
-const LINES: usize = 4;
+const LINE: usize = 8;
+const SETS: usize = 8;
+const WAYS: usize = 2;
 /// Longer reads go to the NOR directly, leaving the cache alone.
 const BYPASS: usize = LINE;
 
@@ -39,13 +40,16 @@ impl Line {
     };
 }
 
-static CACHE: ConstStaticCell<[Line; LINES]> = ConstStaticCell::new([Line::EMPTY; LINES]);
+static CACHE: ConstStaticCell<[[Line; WAYS]; SETS]> =
+    ConstStaticCell::new([const { [Line::EMPTY; WAYS] }; SETS]);
 
 pub struct Wad {
     nor: Nor,
     start: usize,
     end: usize,
-    lines: &'static mut [Line; LINES],
+    lines: &'static mut [[Line; WAYS]; SETS],
+    /// Per set, the way to fill next: the one used longer ago.
+    older: u8,
 }
 
 impl Wad {
@@ -72,6 +76,7 @@ impl Wad {
             start: BASE + offset,
             end: offset + len,
             lines: CACHE.take(),
+            older: 0,
         })
     }
 
@@ -106,7 +111,7 @@ impl Wad {
             let n = (LINE - within).min(rest.len());
             let (head, tail) = rest.split_at_mut(n);
             #[cfg(feature = "stats")]
-            if self.lines[(offset / LINE) % LINES].tag != (offset / LINE) as u32 + 1 {
+            if self.way(offset / LINE).is_none() {
                 fills += 1;
             }
             let src = &self.line(offset / LINE)[within..within + n];
@@ -126,20 +131,40 @@ impl Wad {
         );
     }
 
-    fn line(&mut self, number: usize) -> &[u8; LINE] {
-        if self.lines[number % LINES].tag != number as u32 + 1 {
-            self.fill(number);
-        }
-        &self.lines[number % LINES].data
+    /// The way that holds line `number`, if one does.
+    #[inline]
+    fn way(&self, number: usize) -> Option<usize> {
+        let tag = number as u32 + 1;
+        self.lines[number % SETS]
+            .iter()
+            .position(|line| line.tag == tag)
     }
 
+    fn line(&mut self, number: usize) -> &[u8; LINE] {
+        let set = number % SETS;
+        let way = match self.way(number) {
+            Some(way) => way,
+            None => self.fill(number),
+        };
+        if way == 0 {
+            self.older |= 1 << set;
+        } else {
+            self.older &= !(1 << set);
+        }
+        &self.lines[set][way].data
+    }
+
+    /// Reads line `number` into the way of its set used longer ago; returns that way.
     #[inline(never)]
-    fn fill(&mut self, number: usize) {
-        let line = &mut self.lines[number % LINES];
+    fn fill(&mut self, number: usize) -> usize {
+        let set = number % SETS;
+        let way = usize::from(self.older >> set & 1);
+        let line = &mut self.lines[set][way];
         let first = number * LINE;
         let len = (self.end - first).min(LINE);
         read(&mut self.nor, first, &mut line.data[..len]);
         line.tag = number as u32 + 1;
+        way
     }
 }
 
