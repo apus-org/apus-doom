@@ -85,21 +85,30 @@ impl Wad {
     /// # Panics
     ///
     /// If the range is not inside the image.
+    #[cfg_attr(feature = "stats", track_caller)]
     pub fn fetch(&mut self, at: usize, buf: &mut [u8]) {
         let offset = at.wrapping_sub(BASE);
         if offset > self.end || buf.len() > self.end - offset {
             outside(at, buf.len());
         }
         if buf.len() > BYPASS {
+            #[cfg(feature = "stats")]
+            stats::add(core::panic::Location::caller(), 1, buf.len());
             read(&mut self.nor, offset, buf);
             return;
         }
+        #[cfg(feature = "stats")]
+        let mut fills: u32 = 0;
         let mut offset = offset;
         let mut rest = buf;
         while !rest.is_empty() {
             let within = offset % LINE;
             let n = (LINE - within).min(rest.len());
             let (head, tail) = rest.split_at_mut(n);
+            #[cfg(feature = "stats")]
+            if self.lines[(offset / LINE) % LINES].tag != (offset / LINE) as u32 + 1 {
+                fills += 1;
+            }
             let src = &self.line(offset / LINE)[within..within + n];
             match head {
                 [a] => *a = src[0],
@@ -109,6 +118,12 @@ impl Wad {
             rest = tail;
             offset += n;
         }
+        #[cfg(feature = "stats")]
+        stats::add(
+            core::panic::Location::caller(),
+            fills,
+            fills as usize * LINE,
+        );
     }
 
     fn line(&mut self, number: usize) -> &[u8; LINE] {
@@ -153,4 +168,68 @@ fn checksum(nor: &mut Nor, offset: usize, len: usize) -> u32 {
         digest.update(chunk);
     }
     digest.finalize()
+}
+
+/// NOR reads by the call site of [`Wad::fetch`], for the bench.
+#[cfg(feature = "stats")]
+pub mod stats {
+    use core::cell::RefCell;
+    use core::panic::Location;
+
+    use cortex_m::interrupt::{self, Mutex};
+
+    /// The read command and the address before the data of each read.
+    const COMMAND: u32 = 4;
+    const SITES: usize = 16;
+
+    /// The reads that one call site caused.
+    #[derive(Clone, Copy)]
+    pub struct Site {
+        pub location: Option<&'static Location<'static>>,
+        pub calls: u32,
+        pub reads: u32,
+        /// Bytes on the SPI bus, the read commands included.
+        pub bytes: u32,
+    }
+
+    const NONE: Site = Site {
+        location: None,
+        calls: 0,
+        reads: 0,
+        bytes: 0,
+    };
+
+    static SITES_SEEN: Mutex<RefCell<[Site; SITES]>> = Mutex::new(RefCell::new([NONE; SITES]));
+
+    /// Counts a call from `location` that caused `reads` reads of `data` bytes in all.
+    pub(super) fn add(location: &'static Location<'static>, reads: u32, data: usize) {
+        interrupt::free(|cs| {
+            let mut sites = SITES_SEEN.borrow(cs).borrow_mut();
+            let slot = sites
+                .iter()
+                .position(|s| s.location.is_none_or(|l| core::ptr::eq(l, location)));
+            let Some(slot) = slot else {
+                return;
+            };
+            let site = &mut sites[slot];
+            site.location = Some(location);
+            site.calls += 1;
+            site.reads += reads;
+            site.bytes += data as u32 + reads * COMMAND;
+        });
+    }
+
+    /// Hands every call site seen to `each`.
+    pub fn report(mut each: impl FnMut(&Site)) {
+        interrupt::free(|cs| {
+            for site in SITES_SEEN
+                .borrow(cs)
+                .borrow()
+                .iter()
+                .take_while(|s| s.location.is_some())
+            {
+                each(site);
+            }
+        });
+    }
 }

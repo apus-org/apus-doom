@@ -226,6 +226,12 @@ plays:
 uv run benches/run.py --profile 3
 ```
 
+How many NOR reads and bytes each place in the code causes, per tic:
+
+```bash
+uv run benches/run.py --nor 3
+```
+
 ## Project layout
 
 | Path | Contents |

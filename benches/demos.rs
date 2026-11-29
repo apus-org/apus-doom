@@ -41,6 +41,18 @@ fn main() -> ! {
 #[allow(unsafe_code, non_snake_case)]
 #[unsafe(no_mangle)]
 extern "C" fn __wrap_I_Quit() -> ! {
+    #[cfg(feature = "stats")]
+    apus_doom::storage::wad::stats::report(|site| {
+        let location = site.location.map_or(("?", 0), |l| (l.file(), l.line()));
+        defmt::info!(
+            "NOR {=str}:{=u32} calls {=u32} reads {=u32} bytes {=u32}",
+            location.0,
+            location.1,
+            site.calls,
+            site.reads,
+            site.bytes,
+        );
+    });
     defmt::info!("END");
     debug::exit(debug::EXIT_SUCCESS);
     loop {
