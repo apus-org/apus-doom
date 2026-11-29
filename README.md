@@ -245,7 +245,7 @@ uv run benches/run.py --nor 3
 | [src/](src/) | firmware: engine platform, display, NOR flash, controls, sound |
 | [src/bin/](src/bin/) | NOR flash loader |
 | [engine/femto-doom/](engine/femto-doom/) | engine, submodule |
-| [femto-doom.toml](femto-doom.toml) | engine build options |
+| [engine/femto-doom.toml](engine/femto-doom.toml) | engine build options |
 | [tests/regression/](tests/regression/) | regression run: on the board, on the host and in Renode |
 | [tests/demos/](tests/demos/) | shareware demos in the firmware's zone |
 | [benches/](benches/) | time per tic of the shareware demos on the board |
