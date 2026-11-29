@@ -92,6 +92,15 @@ struct Event {
     key: i16,
 }
 
+/// A demo for the game to play once, by its lump name.
+#[derive(Clone, Copy)]
+pub enum Demo {
+    /// One tic per step, as fast as the board goes.
+    Timed(&'static CStr),
+    /// In real time, as a player sees it.
+    RealTime(&'static CStr),
+}
+
 /// The game; there is only one.
 pub struct Engine {
     _private: (),
@@ -100,7 +109,7 @@ pub struct Engine {
 impl Engine {
     /// Sets the game up on the WAD, drawing on `screen` with `draw`, played with `controls`,
     /// its volume set with `knob`, with tics from `syst` at `sysclk` Hz. With `demo`, the game
-    /// plays that demo once, a tic per step, and quits at its end.
+    /// plays that demo once and quits at its end.
     ///
     /// # Panics
     ///
@@ -114,7 +123,7 @@ impl Engine {
         knob: sound::Knob,
         mut syst: SYST,
         sysclk: u32,
-        demo: Option<&'static CStr>,
+        demo: Option<Demo>,
     ) -> Self {
         let address = wad.address();
         let platform = PLATFORM_CELL.init(Platform {
@@ -134,7 +143,8 @@ impl Engine {
         syst.enable_interrupt();
         syst.enable_counter();
         let argv = ARGV.init(Argv(match demo {
-            Some(demo) => [c"doom".as_ptr(), c"-timedemo".as_ptr(), demo.as_ptr()],
+            Some(Demo::Timed(name)) => [c"doom".as_ptr(), c"-timedemo".as_ptr(), name.as_ptr()],
+            Some(Demo::RealTime(name)) => [c"doom".as_ptr(), c"-playdemo".as_ptr(), name.as_ptr()],
             None => [c"doom".as_ptr(), ptr::null(), ptr::null()],
         }));
         // SAFETY: the address is inside the image, which `W_Fetch` reads; the command line is

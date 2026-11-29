@@ -1,8 +1,9 @@
 """Bench on the board: the time per tic of the shareware demos, or where the time goes.
 
-usage: uv run benches/run.py [--profile | --nor] [DEMO ...]
+usage: uv run benches/run.py [--play | --profile | --nor] [DEMO ...]
 
-DEMO is 1, 2 or 3; all three if none is given. With --profile, the profiler samples the program
+DEMO is 1, 2 or 3; all three if none is given. With --play, each demo plays in real time and the
+bench gives the frames per second a player sees. With --profile, the profiler samples the program
 counter while each demo plays and sums the samples by function and source file. With --nor, the
 firmware counts the NOR reads by the call site of the WAD fetch, per tic. The board needs the WAD
 in its NOR flash.
@@ -18,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CHIP = "STM32F072VBTx"
-MODES = ("--profile", "--nor")
+MODES = ("--play", "--profile", "--nor")
 
 
 def executable(command: list[str], cwd: Path, name: str, env: dict[str, str] | None = None) -> Path:
@@ -32,13 +33,18 @@ def executable(command: list[str], cwd: Path, name: str, env: dict[str, str] | N
     sys.exit(f"cargo built no {name}")
 
 
-def firmware(demo: str, features: list[str] | None = None) -> Path:
+def firmware(demo: str, features: list[str] | None = None, realtime: bool = False) -> Path:
     command = ["cargo", "bench", "--locked", "--bench", "demos", "--no-run", *(features or [])]
-    return executable(command, ROOT, "demos", {**os.environ, "BENCH_DEMO": demo})
+    env = {**os.environ, "BENCH_DEMO": demo}
+    if realtime:
+        env["BENCH_REALTIME"] = "1"
+    else:
+        env.pop("BENCH_REALTIME", None)
+    return executable(command, ROOT, "demos", env)
 
 
-def run(demo: str, features: list[str] | None = None) -> str:
-    elf = firmware(demo, features)
+def run(demo: str, features: list[str] | None = None, realtime: bool = False) -> str:
+    elf = firmware(demo, features, realtime)
     print(f"DEMO{demo} ...", flush=True)
     out = subprocess.run(
         ["probe-rs", "run", "--chip", CHIP, str(elf)], capture_output=True, text=True, check=False
@@ -49,7 +55,7 @@ def run(demo: str, features: list[str] | None = None) -> str:
 
 
 def times(out: str) -> list[float]:
-    return [int(us) / 1000 for us in re.findall(r"\] TIC (\d+)\b", out)]
+    return [int(us) / 1000 for us in re.findall(r"\] STEP (\d+)\b", out)]
 
 
 def bench(demos: list[str]) -> None:
@@ -63,6 +69,20 @@ def bench(demos: list[str]) -> None:
     print("|------|-----:|--------:|----------:|-------:|-------:|")
     for name, tics, mean, median, p99, longest in rows:
         print(f"| {name} | {tics} | {mean:.1f} | {median:.1f} | {p99:.1f} | {longest:.1f} |")
+
+
+def play(demos: list[str]) -> None:
+    rows = []
+    for demo in demos:
+        ms = sorted(times(run(demo, realtime=True)))
+        seconds = sum(ms) / 1000
+        p99 = ms[min(len(ms) - 1, len(ms) * 99 // 100)]
+        rows.append((f"DEMO{demo}", len(ms), seconds, len(ms) / seconds, statistics.median(ms), p99))
+    print()
+    print("| Demo | Frames | Seconds | fps | Median frame ms | p99 frame ms |")
+    print("|------|-------:|--------:|----:|----------------:|-------------:|")
+    for name, frames, seconds, fps, median, p99 in rows:
+        print(f"| {name} | {frames} | {seconds:.0f} | {fps:.1f} | {median:.1f} | {p99:.1f} |")
 
 
 def nor(demos: list[str]) -> None:
@@ -95,7 +115,9 @@ def profile(demos: list[str]) -> None:
 def main() -> None:
     args = sys.argv[1:]
     demos = [arg for arg in args if arg not in MODES] or ["1", "2", "3"]
-    if "--profile" in args:
+    if "--play" in args:
+        play(demos)
+    elif "--profile" in args:
         profile(demos)
     elif "--nor" in args:
         nor(demos)

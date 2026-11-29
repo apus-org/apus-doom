@@ -9,7 +9,7 @@ mod wrap;
 use core::cell::RefCell;
 
 use apus::hal::pac;
-use apus_doom::engine;
+use apus_doom::engine::{self, Demo};
 use cortex_m::interrupt::{self, Mutex};
 use cortex_m_rt::entry;
 use cortex_m_semihosting::debug;
@@ -64,7 +64,7 @@ fn main() -> ! {
 
     let p = pac::Peripherals::take().unwrap();
     let core = cortex_m::Peripherals::take().unwrap();
-    let mut engine = apus_doom::start(p, core, Some(regression_spec::DEMO));
+    let mut engine = apus_doom::start(p, core, Some(Demo::Timed(regression_spec::DEMO)));
     let hz = u64::from(engine::clock_hz());
     loop {
         let start = engine::cycles();

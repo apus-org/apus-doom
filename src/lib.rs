@@ -1,7 +1,5 @@
 #![no_std]
 
-use core::ffi::CStr;
-
 use apus::board::defaults::SPI1_FREQUENCY;
 use apus::board::resources::Resources;
 use apus::bsp::buttons::Buttons;
@@ -45,7 +43,7 @@ pub mod config {
 pub fn start(
     p: pac::Peripherals,
     core: cortex_m::Peripherals,
-    demo: Option<&'static CStr>,
+    demo: Option<engine::Demo>,
 ) -> Engine {
     let mut res = Resources::new(p);
     let sysclk = res.rcc.clocks.sysclk().0;

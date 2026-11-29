@@ -219,6 +219,12 @@ On the board, with the time per tic of each shareware demo:
 uv run benches/run.py
 ```
 
+The frames per second a player sees, with each demo played in real time:
+
+```bash
+uv run benches/run.py --play
+```
+
 Where the time goes, by function and source file, from the program counter sampled while the demo
 plays:
 
