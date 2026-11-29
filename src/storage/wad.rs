@@ -3,7 +3,7 @@
 use crc::{CRC_32_ISO_HDLC, Crc};
 use static_cell::ConstStaticCell;
 
-use crate::storage::nor::Nor;
+use crate::storage::nor::Reader;
 
 const MAGIC: &[u8; 4] = b"WADS";
 const VERSION: u32 = 2;
@@ -44,7 +44,7 @@ static CACHE: ConstStaticCell<[[Line; WAYS]; SETS]> =
     ConstStaticCell::new([const { [Line::EMPTY; WAYS] }; SETS]);
 
 pub struct Wad {
-    nor: Nor,
+    nor: Reader,
     start: usize,
     end: usize,
     lines: &'static mut [[Line; WAYS]; SETS],
@@ -58,7 +58,7 @@ impl Wad {
     /// # Panics
     ///
     /// On a second call.
-    pub fn open(mut nor: Nor) -> Result<Self, Error> {
+    pub fn open(mut nor: Reader) -> Result<Self, Error> {
         let mut header = [0; HEADER];
         read(&mut nor, 0, &mut header);
         let word = |i: usize| {
@@ -174,17 +174,11 @@ fn outside(at: usize, len: usize) -> ! {
     defmt::panic!("W_Fetch of {=usize} bytes at {=usize:#x}", len, at);
 }
 
-fn read(nor: &mut Nor, offset: usize, buf: &mut [u8]) {
-    if nor.read(offset as u32, buf).is_err() {
-        defmt::panic!(
-            "NOR read of {=usize} bytes at {=usize:#x}",
-            buf.len(),
-            offset
-        );
-    }
+fn read(nor: &mut Reader, offset: usize, buf: &mut [u8]) {
+    nor.read(offset as u32, buf);
 }
 
-fn checksum(nor: &mut Nor, offset: usize, len: usize) -> u32 {
+fn checksum(nor: &mut Reader, offset: usize, len: usize) -> u32 {
     let mut digest = CRC.digest();
     let mut buf = [0; 256];
     for at in (offset..offset + len).step_by(buf.len()) {

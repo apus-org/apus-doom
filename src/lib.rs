@@ -57,7 +57,7 @@ pub fn start(
         miso: header.d12,
         mosi: header.d11,
     };
-    let nor = nor::new(res.peripherals.free.spi2, pins, &mut res.rcc)
+    let nor = nor::reader(res.peripherals.free.spi2, pins, &mut res.rcc)
         .unwrap_or_else(|id| defmt::panic!("JEDEC ID {=[u8]:02x}", id));
     let wad = Wad::open(nor).unwrap_or_else(|error| defmt::panic!("WAD image: {}", error));
     let packet = packet::take(res.peripherals.usb, res.usb);
