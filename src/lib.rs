@@ -39,7 +39,7 @@ pub mod config {
 ///
 /// # Panics
 ///
-/// If the NOR or the WAD image in it is missing, or on a second call.
+/// If the NOR flash or the WAD image in it is missing, or on a second call.
 pub fn start(
     p: pac::Peripherals,
     core: cortex_m::Peripherals,

@@ -45,7 +45,7 @@ jobs:
         with:
           components: rustfmt, clippy
           wad: true
-      - name: Build the NOR image
+      - name: Build the NOR flash image
         run: uv run --project tools/wad-flash wad-flash "$RUNNER_TEMP/femto.wad" --image "$RUNNER_TEMP/nor.img"
       - name: Host run
         working-directory: tests/regression/host

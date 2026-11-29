@@ -15,8 +15,8 @@ from pathlib import Path
 
 FLASH = 128 * 1024
 RAM = 16 * 1024
-NOR = 16 * 1024 * 1024
-NOR_HEADER = 4096
+NOR_FLASH = 16 * 1024 * 1024
+IMAGE_HEADER = 4096
 HEIGHT = 420.0
 
 HERE = Path(__file__).resolve().parent
@@ -57,7 +57,7 @@ def wad(path: Path) -> tuple[int, int]:
     count, directory = struct.unpack_from("<4xII", data)
     lumps = (struct.unpack_from("<II8s", data, directory + 16 * i) for i in range(count))
     maps = next(position for position, _size, name in lumps if name.rstrip(b"\0") == b"FEMTOWAD")
-    return NOR_HEADER + maps, len(data) - maps
+    return IMAGE_HEADER + maps, len(data) - maps
 
 
 def kb(n: int) -> str:
@@ -100,10 +100,10 @@ def main() -> None:
             ("c16", "c17", f["ram"] - f["zone"] - f["statics"], "apus-doom statics, log", kb),
             ("c18", "c19", RAM - f["ram"], "stack", kb),
         ]),
-        (NOR, [
+        (NOR_FLASH, [
             ("c21", "c22", graphics, "graphics, sound, demos", mb),
             ("c23", "c24", maps, "maps", mb),
-            ("c25", "c26", NOR - graphics - maps, "free", mb),
+            ("c25", "c26", NOR_FLASH - graphics - maps, "free", mb),
         ]),
     ]  # fmt: skip
     path = HERE / "memory.drawio"

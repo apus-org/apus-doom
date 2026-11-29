@@ -5,7 +5,7 @@ Test Timeout        45 minutes
 ${APUS_RENODE}      ${CURDIR}/../../../../apus-renode
 ${FIRMWARE}         ${EMPTY}
 ${IMAGE}            ${CURDIR}/../../../target/nor.img
-${NOR}              0x90000000
+${NOR_FLASH}        0x90000000
 ${HASH}             ${EMPTY}
 ${SECONDS}          10
 ${MAX_CHUNKS}       30
@@ -31,7 +31,7 @@ Regression Run Should Draw What The Reference Draws
     Execute Command             $bin=@${FIRMWARE}
     Execute Command             include @${APUS_RENODE}/scripts/apus.resc
     Execute Command             machine LoadPlatformDescription @${CURDIR}/nor.repl
-    Execute Command             sysbus LoadBinary @${IMAGE} ${NOR}
+    Execute Command             sysbus LoadBinary @${IMAGE} ${NOR_FLASH}
     ${steps}=                   Set Variable    -1
     ${stalls}=                  Set Variable    0
     FOR    ${_}    IN RANGE    ${MAX_CHUNKS}

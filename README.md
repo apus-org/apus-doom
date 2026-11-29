@@ -172,7 +172,7 @@ changing state and the engine's working buffers.
 | Memory | Contents |
 |--------|----------|
 | Flash | code of femto-doom, apus-doom and apus-rs; the engine's tables |
-| RAM | zone with the level's changing state; the engine's working buffers; NOR cache; stack |
+| RAM | zone with the level's changing state; the engine's working buffers; NOR flash cache; stack |
 | NOR flash | femto.wad: the nine maps, sprites, wall textures, screens and menus, palettes, sounds, music and demos |
 
 ## Tests
@@ -232,7 +232,7 @@ plays:
 uv run benches/run.py --profile 3
 ```
 
-How many NOR reads and bytes each place in the code causes, per tic:
+How many NOR flash reads and bytes each place in the code causes, per tic:
 
 ```bash
 uv run benches/run.py --nor 3
@@ -243,7 +243,7 @@ uv run benches/run.py --nor 3
 | Path | Contents |
 |------|----------|
 | [src/](src/) | firmware: engine platform, display, NOR flash, controls, sound |
-| [src/bin/](src/bin/) | NOR loader |
+| [src/bin/](src/bin/) | NOR flash loader |
 | [engine/femto-doom/](engine/femto-doom/) | engine, submodule |
 | [femto-doom.toml](femto-doom.toml) | engine build options |
 | [tests/regression/](tests/regression/) | regression run: on the board, on the host and in Renode |

@@ -5,7 +5,7 @@ usage: uv run benches/run.py [--play | --profile | --nor] [DEMO ...]
 DEMO is 1, 2 or 3; all three if none is given. With --play, each demo plays in real time and the
 bench gives the frames per second a player sees. With --profile, the profiler samples the program
 counter while each demo plays and sums the samples by function and source file. With --nor, the
-firmware counts the NOR reads by the call site of the WAD fetch, per tic. The board needs the WAD
+firmware counts the NOR flash reads by the call site of the WAD fetch, per tic. The board needs the WAD
 in its NOR flash.
 """
 
@@ -86,7 +86,7 @@ def play(demos: list[str]) -> None:
 
 
 def nor(demos: list[str]) -> None:
-    pattern = re.compile(r"\] NOR (\S+) calls (\d+) reads (\d+) bytes (\d+)")
+    pattern = re.compile(r"\] NOR flash (\S+) calls (\d+) reads (\d+) bytes (\d+)")
     for demo in demos:
         out = run(demo, ["--features", "stats"])
         tics = len(times(out))

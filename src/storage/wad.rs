@@ -10,18 +10,18 @@ const VERSION: u32 = 2;
 const HEADER: usize = 20;
 const CRC: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 
-/// Where the engine sees the NOR.
+/// Where the engine sees the NOR flash.
 pub const BASE: usize = 0x6000_0000;
 
 const LINE: usize = 8;
 const SETS: usize = 8;
 const WAYS: usize = 2;
-/// Longer reads go to the NOR directly, leaving the cache alone.
+/// Longer reads go to the NOR flash directly, leaving the cache alone.
 const BYPASS: usize = LINE;
 
 #[derive(Clone, Copy, defmt::Format)]
 pub enum Error {
-    /// No image in the NOR.
+    /// No image in the NOR flash.
     Missing,
     /// The image's WAD does not match its CRC.
     Damaged,
@@ -189,7 +189,7 @@ fn checksum(nor: &mut Reader, offset: usize, len: usize) -> u32 {
     digest.finalize()
 }
 
-/// NOR reads by the call site of [`Wad::fetch`], for the bench.
+/// NOR flash reads by the call site of [`Wad::fetch`], for the bench.
 #[cfg(feature = "stats")]
 pub mod stats {
     use core::cell::RefCell;
