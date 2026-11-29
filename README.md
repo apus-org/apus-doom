@@ -59,7 +59,7 @@ the `wad-flash` tool writes the game data into the NOR flash, and the `controls`
 | Touch | TSC2046, resistive |
 | 3D view | 80 × 58, scaled to 240 × 128 on the panel |
 | Screen | 240 × 160 |
-| Frame rate | ~20 fps |
+| Frame rate | 10–20 fps |
 
 ## Status
 
@@ -230,12 +230,6 @@ plays:
 
 ```bash
 uv run benches/run.py --profile 3
-```
-
-How many NOR flash reads and bytes each place in the code causes, per tic:
-
-```bash
-uv run benches/run.py --nor 3
 ```
 
 ## Project layout
