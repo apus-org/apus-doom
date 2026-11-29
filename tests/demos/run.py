@@ -4,7 +4,7 @@ usage: uv run tests/demos/run.py [WAD]
 
 Reads the zone size from the firmware's ZONE symbol and plays DEMO1, DEMO2 and DEMO3 on the host,
 built for 32 bits, where the engine needs the same zone as on the board. Needs llvm-nm of the Arm
-Toolchain for Embedded on PATH. The WAD defaults to wads/femto.wad.
+Toolchain for Embedded on PATH. The WAD defaults to target/femto.wad.
 """
 
 import platform
@@ -37,7 +37,7 @@ def host_32_bit() -> Path:
 
 
 def main() -> None:
-    wad = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "wads" / "femto.wad"
+    wad = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "target" / "femto.wad"
     zone = zone_size()
     host = host_32_bit()
     print(f"zone {zone} B")

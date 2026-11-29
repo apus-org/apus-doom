@@ -2,7 +2,7 @@
 
 usage: uv run tests/regression/host/run.py [WAD]
 
-The WAD defaults to wads/femto.wad.
+The WAD defaults to target/femto.wad.
 """
 
 import subprocess
@@ -14,7 +14,7 @@ ROOT = HERE.parents[2]
 
 
 def main() -> None:
-    wad = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "wads" / "femto.wad"
+    wad = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "target" / "femto.wad"
     sys.exit(
         subprocess.run(["cargo", "run", "--release", "--locked", "--", str(wad)], cwd=HERE, check=False).returncode
     )

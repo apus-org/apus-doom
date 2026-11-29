@@ -118,7 +118,7 @@ The game data comes from Doom's shareware `doom1.wad`.
 WAD from it:
 
 ```bash
-uv run --project engine/femto-doom/tools/femtowad femtowad wad doom1.wad wads/femto.wad
+uv run --project engine/femto-doom/tools/femtowad femtowad wad doom1.wad target/femto.wad
 ```
 
 ### NOR flash
@@ -133,7 +133,7 @@ cargo run --release --bin nor-loader
 Then send the WAD from a second terminal:
 
 ```bash
-uv run --project tools/wad-flash wad-flash wads/femto.wad
+uv run --project tools/wad-flash wad-flash target/femto.wad
 ```
 
 ### Play

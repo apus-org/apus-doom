@@ -3,7 +3,7 @@
 usage: python docs/img/memory/memory.py [WAD]
 
 Run from the repository after `cargo build --release`, with llvm-nm and llvm-size of the Arm
-Toolchain for Embedded on PATH; the WAD defaults to wads/femto.wad. Then export memory.svg with
+Toolchain for Embedded on PATH; the WAD defaults to target/femto.wad. Then export memory.svg with
 draw.io.
 """
 
@@ -86,7 +86,7 @@ def set_value(drawing: str, cell: str, value: str) -> str:
 
 def main() -> None:
     f = firmware(RELEASE / "apus-doom")
-    graphics, maps = wad(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "wads" / "femto.wad")
+    graphics, maps = wad(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "target" / "femto.wad")
     columns = [
         (FLASH, [
             ("c3", "c4", f["code"], "femto-doom code", kb),

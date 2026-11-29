@@ -3,7 +3,7 @@
 usage: uv run tests/regression/renode/run.py [WAD]
 
 Needs renode-test on PATH and apus-renode cloned next to apus-doom. The WAD defaults to
-wads/femto.wad.
+target/femto.wad.
 """
 
 import json
@@ -60,7 +60,7 @@ def without_this_python() -> dict[str, str]:
 
 
 def main() -> None:
-    wad = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "wads" / "femto.wad"
+    wad = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "target" / "femto.wad"
     env = without_this_python()
     renode_test = shutil.which("renode-test", path=env["PATH"])
     if not renode_test:
