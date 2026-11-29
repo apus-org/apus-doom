@@ -219,6 +219,13 @@ On the board, with the time per tic of each shareware demo:
 uv run benches/run.py
 ```
 
+Where the time goes, by function and source file, from the program counter sampled while the demo
+plays:
+
+```bash
+uv run benches/run.py --profile 3
+```
+
 ## Project layout
 
 | Path | Contents |
@@ -232,6 +239,7 @@ uv run benches/run.py
 | [benches/](benches/) | time per tic of the shareware demos on the board |
 | [tools/wad-flash/](tools/wad-flash/) | flash the WAD onto NOR flash |
 | [tools/controls/](tools/controls/) | keyboard and gamepad over VCOM |
+| [tools/profile/](tools/profile/) | profiler: samples the program counter of the running firmware |
 | [docs/](docs/) | images |
 
 ## License

@@ -1,8 +1,10 @@
-"""Bench on the board: the time per tic of the shareware demos.
+"""Bench on the board: the time per tic of the shareware demos, or where the time goes.
 
-usage: uv run benches/run.py [DEMO ...]
+usage: uv run benches/run.py [--profile] [DEMO ...]
 
-DEMO is 1, 2 or 3; all three if none is given. The board needs the WAD in its NOR flash.
+DEMO is 1, 2 or 3; all three if none is given. With --profile, the profiler samples the program
+counter while each demo plays and sums the samples by function and source file. The board needs
+the WAD in its NOR flash.
 """
 
 import json
@@ -17,20 +19,20 @@ ROOT = Path(__file__).resolve().parents[1]
 CHIP = "STM32F072VBTx"
 
 
-def firmware(demo: str) -> Path:
+def executable(command: list[str], cwd: Path, name: str, env: dict[str, str] | None = None) -> Path:
     out = subprocess.run(
-        ["cargo", "bench", "--locked", "--bench", "demos", "--no-run", "--message-format=json"],
-        cwd=ROOT,
-        env={**os.environ, "BENCH_DEMO": demo},
-        capture_output=True,
-        text=True,
-        check=True,
+        [*command, "--message-format=json"], cwd=cwd, env=env, capture_output=True, text=True, check=True
     ).stdout
     for line in out.splitlines():
         message = json.loads(line)
-        if message.get("reason") == "compiler-artifact" and message.get("target", {}).get("name") == "demos":
+        if message.get("reason") == "compiler-artifact" and message.get("target", {}).get("name") == name:
             return Path(message["executable"])
-    sys.exit("cargo built no bench firmware")
+    sys.exit(f"cargo built no {name}")
+
+
+def firmware(demo: str) -> Path:
+    command = ["cargo", "bench", "--locked", "--bench", "demos", "--no-run"]
+    return executable(command, ROOT, "demos", {**os.environ, "BENCH_DEMO": demo})
 
 
 def play(demo: str) -> list[float]:
@@ -44,8 +46,7 @@ def play(demo: str) -> list[float]:
     return [int(us) / 1000 for us in re.findall(r"\] TIC (\d+)\b", out)]
 
 
-def main() -> None:
-    demos = sys.argv[1:] or ["1", "2", "3"]
+def bench(demos: list[str]) -> None:
     rows = []
     for demo in demos:
         ms = sorted(play(demo))
@@ -56,6 +57,21 @@ def main() -> None:
     print("|------|-----:|--------:|----------:|-------:|-------:|")
     for name, tics, mean, median, p99, longest in rows:
         print(f"| {name} | {tics} | {mean:.1f} | {median:.1f} | {p99:.1f} | {longest:.1f} |")
+
+
+def profile(demos: list[str]) -> None:
+    profiler = executable(["cargo", "build", "--release", "--locked"], ROOT / "tools" / "profile", "profile")
+    for demo in demos:
+        elf = firmware(demo)
+        print(f"\n## DEMO{demo}\n", flush=True)
+        subprocess.run([str(profiler), "--chip", CHIP, str(elf)], cwd=ROOT, check=True)
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    with_profile = "--profile" in args
+    demos = [arg for arg in args if arg != "--profile"] or ["1", "2", "3"]
+    (profile if with_profile else bench)(demos)
 
 
 if __name__ == "__main__":

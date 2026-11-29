@@ -45,7 +45,7 @@ harness = false
 
 [workspace]
 members = ["tests/regression/spec"]
-exclude = ["tests/regression/host"]
+exclude = ["tests/regression/host", "tools/profile"]
 
 # eh-1.0 I2C impl pending upstream
 [patch."https://github.com/stm32-rs/stm32f0xx-hal.git"]

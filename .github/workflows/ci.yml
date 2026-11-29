@@ -105,6 +105,23 @@ jobs:
       - run: uvx ruff check --line-length 120 benches docs tests
       - run: uvx ruff format --line-length 120 --check benches docs tests
 
+  profiler:
+    name: "tools: profile"
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: tools/profile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/profile
+      - run: cargo fmt -- --check
+      - run: cargo clippy --release --locked -- -D warnings
+
   tools:
     name: "tools: ${{ matrix.tool }}"
     runs-on: ubuntu-24.04

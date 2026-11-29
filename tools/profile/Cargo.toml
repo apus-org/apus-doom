@@ -1,0 +1,11 @@
+[package]
+name = "profile"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-or-later"
+description = "Samples the program counter of a running firmware and sums the samples by function and source file"
+publish = false
+
+[dependencies]
+addr2line = "0.25"
+probe-rs = "0.32"
