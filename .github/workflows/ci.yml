@@ -29,6 +29,37 @@ jobs:
       - name: Sizes
         run: llvm-size target/thumbv6m-none-eabi/release/{apus-doom,nor-loader}
 
+  membrowse:
+    name: "firmware: MemBrowse"
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+          fetch-depth: 2
+      - uses: ./.github/actions/setup
+      - run: cargo build --release --locked --bin apus-doom
+      - name: Report
+        id: report
+        uses: membrowse/membrowse-action@v1
+        with:
+          elf: target/thumbv6m-none-eabi/release/apus-doom
+          ld: memory.x
+          target_name: apus
+          api_key: ${{ secrets.MEMBROWSE_API_KEY }}
+      - name: Pull request comment
+        if: github.event_name == 'pull_request' && steps.report.outputs.report_path != ''
+        continue-on-error: true
+        uses: membrowse/membrowse-action/comment-action@v1
+        with:
+          api_key: ${{ secrets.MEMBROWSE_API_KEY }}
+          commit: ${{ github.event.pull_request.head.sha }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   regression:
     name: "regression run: host and Renode"
     runs-on: ubuntu-24.04

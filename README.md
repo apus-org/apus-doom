@@ -4,6 +4,7 @@ Doom on the **APUS board**, a development board built around the STM32F072VBT6 (
 128 KB flash / 16 KB RAM).
 
 [![CI](https://github.com/apus-org/apus-doom/actions/workflows/ci.yml/badge.svg)](https://github.com/apus-org/apus-doom/actions/workflows/ci.yml)
+[![MemBrowse](https://membrowse.com/badge.svg)](https://membrowse.com/public/apus-org/apus-doom)
 
 ![apus-doom on the APUS board](docs/img/apus-doom-board.png)
 
