@@ -218,23 +218,24 @@ uv run tests/demos/run.py
 
 ## Benches
 
-On the board, with the time per tic of each shareware demo:
+Benchmarks on the board for the shareware demos.
+
+Time per tic:
 
 ```bash
 uv run benches/run.py
 ```
 
-The frames per second a player sees, with each demo played in real time:
+Frames per second, in real time:
 
 ```bash
 uv run benches/run.py --play
 ```
 
-Where the time goes, by function and source file, from the program counter sampled while the demo
-plays:
+Profile by function and source file:
 
 ```bash
-uv run benches/run.py --profile 3
+uv run benches/run.py --profile
 ```
 
 ## Project layout
@@ -242,7 +243,7 @@ uv run benches/run.py --profile 3
 | Path | Contents |
 |------|----------|
 | [src/](src/) | firmware: engine platform, display, NOR flash, controls, sound |
-| [src/bin/](src/bin/) | NOR flash loader |
+| [src/bin/nor-loader.rs](src/bin/nor-loader.rs) | NOR flash loader |
 | [engine/femto-doom/](engine/femto-doom/) | engine, submodule |
 | [engine/femto-doom.toml](engine/femto-doom.toml) | engine build options |
 | [tests/regression/](tests/regression/) | regression run: on the board, on the host and in Renode |
