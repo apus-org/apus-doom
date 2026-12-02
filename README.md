@@ -10,6 +10,7 @@ Doom on the **APUS board**, a development board built around the STM32F072VBT6 (
 ## Contents
 
 - [Overview](#overview)
+- [Gameplay](#gameplay)
 - [Features](#features)
 - [Specs](#specs)
 - [Status](#status)
@@ -35,6 +36,10 @@ display and takes its input from the touch pad and the buttons on the board.
 
 On the computer, probe-rs flashes the firmware over SWD and shows its logs. Over the VCOM port,
 the `wad-flash` tool writes the game data into the NOR flash, and the `controls` tool brings in a keyboard or gamepad.
+
+## Gameplay
+
+![E1M1 played on the board](docs/img/gameplay/e1m1.gif)
 
 ## Features
 
