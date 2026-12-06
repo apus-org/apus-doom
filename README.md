@@ -185,8 +185,8 @@ changing state and the engine's working buffers.
 
 ### Regression
 
-The regression run plays DEMO3 to its end and hashes every drawing call. The board, the host and
-Renode must give the same hash; CI runs the host and Renode.
+The regression run plays DEMO3 to its end and hashes every drawing call.
+The board, the host and Renode each must yield the exact same hash.
 
 On the board:
 

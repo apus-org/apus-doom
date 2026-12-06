@@ -1,4 +1,4 @@
-"""Regression run in Renode: the board's firmware must draw what the host draws.
+"""Regression run in Renode: plays the demo and prints the hash of the drawing calls.
 
 usage: uv run tests/regression/renode/run.py [WAD]
 
@@ -8,7 +8,6 @@ target/femto.wad.
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -16,20 +15,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-
-
-def host_hash(wad: Path) -> str:
-    out = subprocess.run(
-        ["cargo", "run", "--release", "--locked", "--", str(wad)],
-        cwd=ROOT / "tests" / "regression" / "host",
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    found = re.search(r"^HASH ([0-9a-f]{8})$", out, re.MULTILINE)
-    if not found:
-        sys.exit("the host run printed no hash")
-    return found.group(1)
 
 
 def firmware() -> Path:
@@ -68,17 +53,21 @@ def main() -> None:
     image = ROOT / "target" / "nor.img"
     tool = ROOT / "tools" / "wad-flash"
     subprocess.run(["uv", "run", "--project", str(tool), "wad-flash", str(wad), "--image", str(image)], check=True)
-    reference = host_hash(wad)
-    print(f"host hash {reference}")
+    results = ROOT / "target" / "renode"
+    hash_file = results / "hash.txt"
+    hash_file.unlink(missing_ok=True)
     command = [
         renode_test,
         str(HERE / "regression.robot"),
-        "--results-dir", (ROOT / "target" / "renode").as_posix(),
+        "--results-dir", results.as_posix(),
         "--variable", f"FIRMWARE:{firmware().as_posix()}",
         "--variable", f"IMAGE:{image.as_posix()}",
-        "--variable", f"HASH:{reference}",
+        "--variable", f"HASH_FILE:{hash_file.as_posix()}",
     ]  # fmt: skip
-    sys.exit(subprocess.run(command, cwd=ROOT, env=env, check=False).returncode)
+    code = subprocess.run(command, cwd=ROOT, env=env, check=False).returncode
+    if code:
+        sys.exit(code)
+    print(f"HASH {hash_file.read_text().strip()}")
 
 
 if __name__ == "__main__":

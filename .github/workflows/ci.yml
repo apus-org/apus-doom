@@ -60,10 +60,37 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  regression:
-    name: "regression run: host and Renode"
+  regression-host:
+    name: "regression run: host"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      hash: ${{ steps.run.outputs.hash }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - uses: ./.github/actions/setup
+        with:
+          components: rustfmt, clippy
+          wad: true
+      - name: Host run
+        id: run
+        working-directory: tests/regression/host
+        run: |
+          cargo fmt -- --check
+          cargo clippy --release --locked -- -D warnings
+          uv run run.py "$RUNNER_TEMP/femto.wad" | tee out.txt
+          hash=$(sed -n 's/^HASH //p' out.txt)
+          test -n "$hash"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+  regression-renode:
+    name: "regression run: Renode"
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      hash: ${{ steps.hash.outputs.hash }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -74,19 +101,9 @@ jobs:
           path: apus-renode
       - uses: ./.github/actions/setup
         with:
-          components: rustfmt, clippy
           wad: true
       - name: Build the NOR flash image
         run: uv run --project tools/wad-flash wad-flash "$RUNNER_TEMP/femto.wad" --image "$RUNNER_TEMP/nor.img"
-      - name: Host run
-        working-directory: tests/regression/host
-        run: |
-          cargo fmt -- --check
-          cargo clippy --release --locked -- -D warnings
-          uv run run.py "$RUNNER_TEMP/femto.wad" | tee out.txt
-          hash=$(sed -n 's/^HASH //p' out.txt)
-          test -n "$hash"
-          echo "HASH=$hash" >> "$GITHUB_ENV"
       - name: Build the board run
         run: |
           firmware=$(cargo test --release --locked --test regression --no-run --message-format=json |
@@ -101,15 +118,35 @@ jobs:
             --variable APUS_RENODE:${{ github.workspace }}/apus-renode
             --variable FIRMWARE:${{ env.FIRMWARE }}
             --variable IMAGE:${{ runner.temp }}/nor.img
-            --variable HASH:${{ env.HASH }}
+            --variable HASH_FILE:${{ runner.temp }}/hash.txt
           tests-to-run: tests/regression/renode/regression.robot
           artifacts-path: ${{ runner.temp }}/results
+      - name: Hash
+        id: hash
+        run: |
+          hash=$(cat "$RUNNER_TEMP/hash.txt")
+          test -n "$hash"
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
       - name: Upload results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: renode-results
           path: ${{ runner.temp }}/results
+
+  regression:
+    name: "regression run: same hash"
+    needs: [regression-host, regression-renode]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Compare
+        env:
+          HOST: ${{ needs.regression-host.outputs.hash }}
+          RENODE: ${{ needs.regression-renode.outputs.hash }}
+        run: |
+          echo "host $HOST, Renode $RENODE"
+          test -n "$HOST"
+          test "$HOST" = "$RENODE"
 
   demos:
     name: shareware demos

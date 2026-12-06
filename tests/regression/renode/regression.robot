@@ -1,4 +1,5 @@
 *** Settings ***
+Library             OperatingSystem
 Test Timeout        45 minutes
 
 *** Variables ***
@@ -6,7 +7,7 @@ ${APUS_RENODE}      ${CURDIR}/../../../../apus-renode
 ${FIRMWARE}         ${EMPTY}
 ${IMAGE}            ${CURDIR}/../../../target/nor.img
 ${NOR_FLASH}        0x90000000
-${HASH}             ${EMPTY}
+${HASH_FILE}        ${OUTPUT DIR}/hash.txt
 ${SECONDS}          10
 ${MAX_CHUNKS}       30
 ${MAX_STALLS}       3
@@ -25,9 +26,8 @@ Read Byte Symbol
     RETURN                      ${{int($value.strip(), 0)}}
 
 *** Test Cases ***
-Regression Run Should Draw What The Reference Draws
+Regression Run Should Finish
     Should Not Be Empty         ${FIRMWARE}    the board run's binary goes in --variable FIRMWARE:<path>
-    Should Not Be Empty         ${HASH}    the reference hash goes in --variable HASH:<hash>
     Execute Command             $bin=@${FIRMWARE}
     Execute Command             include @${APUS_RENODE}/scripts/apus.resc
     Execute Command             machine LoadPlatformDescription @${CURDIR}/nor.repl
@@ -46,4 +46,6 @@ Regression Run Should Draw What The Reference Draws
     END
     Should Be True              ${done}    not finished after ${MAX_CHUNKS} chunks of ${SECONDS} s
     ${drawn}=                   Read Symbol    REGRESSION_HASH
-    Should Be Equal As Integers    ${drawn}    0x${HASH}    drawing hash
+    ${hash}=                    Set Variable    ${{format(${drawn}, '08x')}}
+    Log To Console              HASH ${hash}
+    Create File                 ${HASH_FILE}    ${hash}
