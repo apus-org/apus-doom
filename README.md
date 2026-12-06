@@ -115,7 +115,7 @@ cd apus-doom
 - [Arm Toolchain for Embedded](https://github.com/arm/arm-toolchain/releases) for femto-doom's C:
   its `clang` on `PATH`, or its path in `CC_thumbv6m_none_eabi`
 - [uv](https://docs.astral.sh/uv/) for the Python tools
-- [Renode](https://renode.io) 1.17 or later for the regression run in Renode
+- [Renode](https://renode.io) for the regression run in Renode
 
 ### Game data
 
@@ -187,6 +187,8 @@ changing state and the engine's working buffers.
 
 The regression run plays DEMO3 to its end and hashes every drawing call.
 The board, the host and Renode each must yield the exact same hash.
+
+![Regression](docs/img/regression/regression.svg)
 
 On the board:
 
