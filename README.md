@@ -94,6 +94,8 @@ the `wad-flash` tool writes the game data into the NOR flash, and the `controls`
 
   ![Wiring](docs/img/wiring/wiring.svg)
 
+  ![SPI flash on the back of the board](docs/img/nor-flash.jpg)
+
 ### Source
 
 ```bash
