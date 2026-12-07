@@ -54,6 +54,7 @@ def main() -> None:
     tool = ROOT / "tools" / "wad-flash"
     subprocess.run(["uv", "run", "--project", str(tool), "wad-flash", str(wad), "--image", str(image)], check=True)
     results = ROOT / "target" / "renode"
+    results.mkdir(parents=True, exist_ok=True)
     hash_file = results / "hash.txt"
     hash_file.unlink(missing_ok=True)
     command = [
@@ -64,7 +65,7 @@ def main() -> None:
         "--variable", f"IMAGE:{image.as_posix()}",
         "--variable", f"HASH_FILE:{hash_file.as_posix()}",
     ]  # fmt: skip
-    code = subprocess.run(command, cwd=ROOT, env=env, check=False).returncode
+    code = subprocess.run(command, cwd=results, env=env, check=False).returncode
     if code:
         sys.exit(code)
     print(f"HASH {hash_file.read_text().strip()}")
