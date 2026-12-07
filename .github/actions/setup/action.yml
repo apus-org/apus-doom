@@ -31,7 +31,7 @@ runs:
     - name: Arm Toolchain for Embedded and flip-link
       shell: bash
       env:
-        ATFE: 21.1.1
+        ATFE: 23.1.0
       run: |
         curl -sSL "https://github.com/arm/arm-toolchain/releases/download/release-$ATFE-ATfE/ATfE-$ATFE-Linux-x86_64.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
         echo "$RUNNER_TEMP/ATfE-$ATFE-Linux-x86_64/bin" >> "$GITHUB_PATH"

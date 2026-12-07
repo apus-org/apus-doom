@@ -10,12 +10,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  RENODE: v1.17.0
+  RENODE: 1.17.0
 
 jobs:
   firmware:
     name: "firmware: fmt, clippy, build"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
         with:
@@ -31,7 +31,7 @@ jobs:
 
   membrowse:
     name: "firmware: MemBrowse"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pull-requests: write
@@ -62,7 +62,7 @@ jobs:
 
   regression-host:
     name: "regression run: host"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     outputs:
       hash: ${{ steps.run.outputs.hash }}
@@ -87,7 +87,7 @@ jobs:
 
   regression-renode:
     name: "regression run: Renode"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     outputs:
       hash: ${{ steps.hash.outputs.hash }}
@@ -110,17 +110,23 @@ jobs:
             jq -r 'select(.reason == "compiler-artifact" and .target.name == "regression" and .profile.test) | .executable')
           llvm-size "$firmware"
           echo "FIRMWARE=$firmware" >> "$GITHUB_ENV"
+      - name: Renode
+        run: |
+          mkdir "$RUNNER_TEMP/renode"
+          curl -sSL "https://github.com/renode/renode/releases/download/v$RENODE/renode-$RENODE.linux-portable.tar.gz" |
+            tar -xz -C "$RUNNER_TEMP/renode" --strip-components=1
+          uv venv --python 3.12 "$RUNNER_TEMP/renode/venv"
+          uv pip install --python "$RUNNER_TEMP/renode/venv" -r "$RUNNER_TEMP/renode/tests/requirements.txt"
+          echo "$RUNNER_TEMP/renode/venv/bin" >> "$GITHUB_PATH"
       - name: Board run on Renode
-        uses: antmicro/renode-test-action@v5
-        with:
-          renode-revision: ${{ env.RENODE }}
-          renode-arguments: >-
-            --variable APUS_RENODE:${{ github.workspace }}/apus-renode
-            --variable FIRMWARE:${{ env.FIRMWARE }}
-            --variable IMAGE:${{ runner.temp }}/nor.img
-            --variable HASH_FILE:${{ runner.temp }}/hash.txt
-          tests-to-run: tests/regression/renode/regression.robot
-          artifacts-path: ${{ runner.temp }}/results
+        run: |
+          mkdir "$RUNNER_TEMP/results"
+          cd "$RUNNER_TEMP/results"
+          "$RUNNER_TEMP/renode/renode-test" "$GITHUB_WORKSPACE/tests/regression/renode/regression.robot" \
+            --variable "APUS_RENODE:$GITHUB_WORKSPACE/apus-renode" \
+            --variable "FIRMWARE:$FIRMWARE" \
+            --variable "IMAGE:$RUNNER_TEMP/nor.img" \
+            --variable "HASH_FILE:$RUNNER_TEMP/hash.txt"
       - name: Hash
         id: hash
         run: |
@@ -137,7 +143,7 @@ jobs:
   regression:
     name: "regression run: same hash"
     needs: [regression-host, regression-renode]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Compare
         env:
@@ -150,7 +156,7 @@ jobs:
 
   demos:
     name: shareware demos
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -166,7 +172,7 @@ jobs:
 
   scripts:
     name: "scripts: ruff"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
@@ -175,7 +181,7 @@ jobs:
 
   profiler:
     name: "tools: profile"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     defaults:
       run:
         working-directory: tools/profile
@@ -192,7 +198,7 @@ jobs:
 
   tools:
     name: "tools: ${{ matrix.tool }}"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
