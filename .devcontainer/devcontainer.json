@@ -1,0 +1,22 @@
+{
+    "name": "apus-doom",
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
+    "workspaceMount": "source=${localWorkspaceFolder}/..,target=/workspaces,type=bind",
+    "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+    "containerEnv": {
+        "UV_PROJECT_ENVIRONMENT": ".venv-linux"
+    },
+    "postCreateCommand": "git config --global --add safe.directory '/workspaces/*' && git config --global core.autocrlf true",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "rust-lang.rust-analyzer",
+                "probe-rs.probe-rs-debugger",
+                "tamasfe.even-better-toml",
+                "fill-labs.dependi"
+            ]
+        }
+    }
+}

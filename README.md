@@ -117,9 +117,12 @@ cd apus-doom
 - [uv](https://docs.astral.sh/uv/) for the Python tools
 - [Renode](https://renode.io) for the regression run in Renode
 
+Alternatively, the repo can be opened in its [devcontainer](.devcontainer), with all necessary tooling preconfigured. Accessing the probe from the
+devcontainer still needs USB passthrough.
+
 ### Game data
 
-The game data comes from Doom's shareware `doom1.wad`.
+The game data comes from Doom's shareware `doom1.wad`; the devcontainer has it in `/usr/share/games/doom`.
 [femtowad](https://github.com/embedded-doom/femto-doom/tree/main/tools/femtowad) builds femto-doom's
 WAD from it:
 
